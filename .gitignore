@@ -9,6 +9,7 @@
 /NN.Solver/obj
 /NN.Solver/bin/Release
 /NN.Matrix/obj
+TestResults
 /.vs
 bin
 obj

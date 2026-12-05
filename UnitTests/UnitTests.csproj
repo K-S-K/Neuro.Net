@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="..\NN.Matrix\NN.Matrix.csproj" />
     <ProjectReference Include="..\NN.Solver\NN.Solver.csproj" />
+    <ProjectReference Include="..\NN.Model\NN.Model.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="UTMatrix\**\*.xml">

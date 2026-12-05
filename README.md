@@ -17,6 +17,8 @@ Inputs ──► [ Layer 1: Input ] ──► [ Layer 2..N-1: Hidden ] ──►
 | `NeuroLayer` | One layer: weight matrix, input/output signals, forward+backward pass |
 | `NeuroItem` | One neuron: weighted sum → activation function → output signal |
 | `Matrix` | 2-D double matrix with multiply, transpose, XML serialization |
+| `ILayerView` | Read-only view of a layer: weights, activations, net inputs |
+| `NetworkModel` | Serializable model: topology, weights, labels, training metadata (`NN.Model`) |
 
 Layers are chained via C# events (`NeuroImpulse`): each layer fires an event when it
 finishes its forward pass, and the next layer's `ProcessData` is subscribed to that event.
@@ -37,7 +39,7 @@ Then the **sigmoid activation** is applied:
 output_i = 1 / (1 + e^(-net_i))
 ```
 
-The input layer is a passthrough (identity activation, weight matrix = identity).
+The input layer is a passthrough (identity activation, no weight matrix).
 
 ---
 
@@ -76,6 +78,26 @@ prevError_j = Σ_i ( w[i,j] * delta_i )        (= W^T · delta)
 ```
 
 Repeat steps 3–5 back through every layer.
+
+### Weight initialization
+
+Starting weights matter more than they seem. `Seed(seed, init)` supports two modes:
+
+| Mode | Distribution | Use |
+| --- | --- | --- |
+| `ScaledNormal` (default) | normal, mean 0, sd `1/√inputs` | any size, required for MNIST-sized layers |
+| `Uniform` | uniform in `[-0.5, 0.5]` | tiny networks (the XOR tests use it) |
+
+Why it matters: a neuron with 784 inputs sums 784 random terms. With `Uniform`
+the weighted sums spread to about ±4.6, where the sigmoid is flat, its derivative
+`o(1-o)` is near 0, and the neuron barely learns ("saturation"). `ScaledNormal`
+keeps the sums near 0, where the sigmoid is steep. The test
+`WeightInit_ScaledNormalKeepsNetInputsSmall` measures it:
+
+```text
+Uniform:      std(net) = 4,60, saturated = 61 %
+ScaledNormal: std(net) = 0,56, saturated = 0 %
+```
 
 ### Learning rate
 
@@ -123,6 +145,58 @@ foreach (INeuroTransmitter knob in n.SynapticKnobs)
     Console.WriteLine($"Output: {knob.Value:F3}");
 ```
 
+### 5. Inspect layers
+
+After `ProcessData`, every layer holds values from that same forward pass:
+
+```csharp
+ILayerView hidden = n.Layers[1];
+
+double[] activations = new double[hidden.OutputCount];
+double[] netInputs = new double[hidden.OutputCount];
+hidden.CopyActivationsTo(activations);     // after sigmoid
+hidden.CopyNetInputsTo(netInputs);         // weighted sums, before sigmoid
+
+double w = hidden.GetWeight(outNeuron: 0, inNeuron: 1);
+```
+
+### 6. Save and load a model
+
+```csharp
+NetworkModel model = n.ToModel();
+model.Name = "xor";
+model.Labels = new[] { "xor" };
+ModelJson.Save(model, "xor.model.json");
+
+NeuroNetwork restored = NeuroNetwork.FromModel(ModelJson.Load("xor.model.json"));
+```
+
+---
+
+## Model file format
+
+One JSON file per model. Weights are flat, row-major: `weights[o * inputs + i]`
+connects input `i` to output neuron `o`. The input layer is implicit — its size is
+`input.width × input.height`.
+
+```json
+{
+  "format": "neuro-net-model",
+  "version": 1,
+  "name": "mnist16-20-20-11",
+  "createdUtc": "2026-12-05T14:00:00Z",
+  "input": { "width": 16, "height": 16, "valueMin": 0.01, "valueMax": 1.0 },
+  "labels": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "none"],
+  "layers": [
+    { "inputs": 256, "outputs": 20, "activation": "sigmoid", "weights": [0.0132, -0.0871], "biases": null }
+  ],
+  "training": { "dataset": "MNIST-16", "epochs": 5, "learningRate": 0.1, "seed": 42 }
+}
+```
+
+Loading validates the file: format and version, layer chain sizes, weight and bias
+counts, label count, and finite numbers (a `NaN` weight means training diverged).
+
 ---
 
 ## XOR example
@@ -155,12 +229,7 @@ dotnet test
 Expected output:
 
 ```text
-Passed  MatrixFill
-Passed  MatrixProduct
-Passed  MatrixTranspose
-Passed  XorTrain_LossDecreases
-Passed  XorTrain_Converges
-Passed  NtwrkSolve
+Passed!  - Failed: 0, Passed: 27, Skipped: 0, Total: 27
 ```
 
 ---

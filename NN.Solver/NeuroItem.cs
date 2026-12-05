@@ -31,6 +31,9 @@ namespace NN.Solver;
         #region -> Properties
         public int Number => dataOut.ItemID;
         public INeuroTransmitter Axon => dataOut;
+
+        /// <summary>Weighted sum before the activation function.</summary>
+        internal double NetInput => dataSum.Value;
         public ActivationFooType ActivationMethod { get; private set; }
         #endregion
 

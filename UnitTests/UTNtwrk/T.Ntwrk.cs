@@ -40,7 +40,7 @@ namespace UnitTests.UTNtwrk
         public void XorTrain_LossDecreases()
         {
             NeuroNetwork n = new NeuroNetwork(2, 4, 1);
-            n.Seed(0);
+            n.Seed(0, WeightInit.Uniform);
 
             double InitialError()
             {
@@ -76,7 +76,7 @@ namespace UnitTests.UTNtwrk
         public void XorTrain_Converges()
         {
             NeuroNetwork n = new NeuroNetwork(2, 4, 1);
-            n.Seed(42);
+            n.Seed(42, WeightInit.Uniform);
 
             Random rng = new Random(42);
             for (int epoch = 0; epoch < 30000; epoch++)

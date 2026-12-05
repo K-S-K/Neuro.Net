@@ -58,20 +58,25 @@ public class NeuroNetwork
     public void Train(IEnumerable<INeuroTransmitter> inputs, double[] targets, double learningRate = 0.3)
     {
         ProcessData(inputs);
+        Backpropagate(targets, learningRate);
+    }
 
-        double[] errors = new double[targets.Length];
-        int i = 0;
-        foreach (INeuroTransmitter knob in layerLast.SynapticKnobs)
-        {
-            errors[i] = targets[i] - knob.Value;
-            i++;
-        }
+    /// <summary>
+    /// Run a forward pass on plain values: input[i] goes to input neuron i.
+    /// No per-call allocation of signal objects.
+    /// </summary>
+    public void ProcessData(ReadOnlySpan<double> input)
+    {
+        layerFirst.ProcessData(input);
+    }
 
-        // layers[0] is the passthrough input layer — nothing to train there.
-        // layers[1] is the first trainable layer: its "previous errors" would go
-        // to the input layer, so they are not computed.
-        for (int idx = layers.Count - 1; idx >= 1; idx--)
-            errors = layers[idx].Backpropagate(errors, learningRate, computePreviousErrors: idx > 1);
+    /// <summary>
+    /// Run one training step on plain values: forward pass then back propagation.
+    /// </summary>
+    public void Train(ReadOnlySpan<double> input, ReadOnlySpan<double> targets, double learningRate = 0.3)
+    {
+        ProcessData(input);
+        Backpropagate(targets, learningRate);
     }
 
     /// <summary>
@@ -158,6 +163,26 @@ public class NeuroNetwork
 
 
     #region -> Implementation
+    private void Backpropagate(ReadOnlySpan<double> targets, double learningRate)
+    {
+        if (targets.Length != layerLast.OutputCount)
+            throw new ArgumentException($"Expected {layerLast.OutputCount} targets, got {targets.Length}.");
+
+        double[] errors = new double[targets.Length];
+        int i = 0;
+        foreach (INeuroTransmitter knob in layerLast.SynapticKnobs)
+        {
+            errors[i] = targets[i] - knob.Value;
+            i++;
+        }
+
+        // layers[0] is the passthrough input layer — nothing to train there.
+        // layers[1] is the first trainable layer: its "previous errors" would go
+        // to the input layer, so they are not computed.
+        for (int idx = layers.Count - 1; idx >= 1; idx--)
+            errors = layers[idx].Backpropagate(errors, learningRate, computePreviousErrors: idx > 1);
+    }
+
     private static string ActivationName(ActivationFooType activation) => activation switch
     {
         ActivationFooType.Sigmoid => "sigmoid",

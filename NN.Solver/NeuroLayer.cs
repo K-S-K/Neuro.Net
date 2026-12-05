@@ -74,6 +74,24 @@ public class NeuroLayer : INeuroLayer, ILayerView
     }
 
     /// <summary>
+    /// Same as <see cref="ProcessData(IEnumerable{INeuroTransmitter})"/>, but takes
+    /// plain values: incoming[i] goes to input i. No allocations.
+    /// </summary>
+    public void ProcessData(ReadOnlySpan<double> incoming)
+    {
+        if (incoming.Length != input.Count)
+            throw new ArgumentException($"Layer {this} expects {input.Count} inputs, got {incoming.Length}.");
+
+        lock (sync)
+        {
+            for (int i = 0; i < incoming.Length; i++)
+                input[i].Value = incoming[i];
+
+            ComputeAndNotify();
+        }
+    }
+
+    /// <summary>
     /// Backpropagate errors through this layer and update weights.
     /// Returns the error signal for the previous layer.
     /// </summary>
@@ -225,6 +243,11 @@ public class NeuroLayer : INeuroLayer, ILayerView
             }
         }
 
+        ComputeAndNotify();
+    }
+
+    private void ComputeAndNotify()
+    {
         // 2) Next, we must calculate outputs
         foreach (NeuroItem core in nucleus.Values)
         {

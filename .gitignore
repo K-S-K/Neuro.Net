@@ -20,3 +20,13 @@ Thumbs.db
 
 # Mac image file caches
 .DS_Store
+
+# Downloaded datasets (see NN.Trainer: download)
+/data/
+
+# Trained models: only the reference models are committed
+/models/*
+!/models/mnist16-20-20-11.model.json
+!/models/mnist16-20-20-11.log.json
+!/models/mnist28-100-11.model.json
+!/models/mnist28-100-11.log.json

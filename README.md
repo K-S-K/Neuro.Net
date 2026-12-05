@@ -7,6 +7,15 @@ Supports configurable topology, sigmoid activation, and gradient-descent backpro
 
 ## Architecture
 
+| Project | Content |
+| --- | --- |
+| `NN.Matrix` | Matrix math |
+| `NN.Solver` | The network: layers, forward pass, back propagation |
+| `NN.Model` | Model file format: DTO, validation, JSON |
+| `NN.Data` | MNIST reader, preprocessing, stroke rasterizer, "none" generator |
+| `NN.Trainer` | Console app: download, train, eval |
+| `UnitTests` | MSTest tests |
+
 ```text
 Inputs ──► [ Layer 1: Input ] ──► [ Layer 2..N-1: Hidden ] ──► [ Layer N: Output ] ──► Outputs
 ```
@@ -199,6 +208,69 @@ counts, label count, and finite numbers (a `NaN` weight means training diverged)
 
 ---
 
+## Handwritten digits (MNIST)
+
+The network learns 11 classes: digits `0`–`9` and `none` (not a digit).
+
+### Quick start
+
+Run from the repository root:
+
+```bash
+dotnet run -c Release --project NN.Trainer -- download
+dotnet run -c Release --project NN.Trainer -- train
+dotnet run -c Release --project NN.Trainer -- train --res 28 --layers 100
+dotnet run -c Release --project NN.Trainer -- eval --model models/mnist16-20-20-11.model.json
+```
+
+`download` fetches MNIST (60,000 train and 10,000 test images, 28×28) from the
+torchvision mirror into `data/mnist/` and verifies SHA-256 checksums. The data is
+not committed. Run `train` without options to see the defaults in the help text
+(`dotnet run --project NN.Trainer -- help`).
+
+### Data pipeline
+
+```text
+28×28 bytes ──► ink 0..1 ──► area-average to 16×16 (optional) ──► scale to 0.01..1.0 ──► network
+```
+
+- **Area averaging** weights every source pixel by how much of it falls into a target
+  cell, so thin strokes are never lost.
+- **Inputs start at 0.01, not 0:** the update `Δw = lr · delta · input` is zero for a
+  zero input, so those weights would never learn.
+- **Targets are 0.01 / 0.99, not 0 / 1:** a sigmoid reaches 0 or 1 only at infinity,
+  so exact targets would grow the weights forever.
+- The settings are stored in the model file (`input` section), so live input in the
+  viewer is prepared exactly the same way.
+
+### The "none" class
+
+6,000 train and 1,000 test images are generated (fixed seeds, deterministic):
+
+| Kind | Share | Purpose |
+| --- | --- | --- |
+| Blank or a tiny mark | 20% | An empty canvas must answer "none" |
+| Pixel noise | 20% | Ink alone is not a digit |
+| Scribbles, 3–6 strokes | 60% | Closest to a real non-digit drawing |
+
+Scribbles never have fewer than 3 strokes: one or two random strokes often look like
+a real digit (a line is a `1`), and labelling them `none` would be label noise.
+Note that test accuracy for `none` is optimistic — test images come from the same
+generator as training images.
+
+### Reference results
+
+5 epochs, learning rate 0.1, seed 42, `ScaledNormal`, Apple Silicon, Release build:
+
+| Model | Weights | Time per epoch | Test accuracy |
+| --- | --- | --- | --- |
+| `mnist16-20-20-11` | 5,740 | 2.7 s | 94.83% |
+| `mnist28-100-11` | 79,500 | ≈ 28 s | 97.02% |
+
+Both models are committed in `models/`, with their per-epoch logs (`*.log.json`).
+
+---
+
 ## XOR example
 
 XOR is a classic benchmark: it is not linearly separable, so a single-layer network
@@ -229,7 +301,7 @@ dotnet test
 Expected output:
 
 ```text
-Passed!  - Failed: 0, Passed: 27, Skipped: 0, Total: 27
+Passed!  - Failed: 0, Passed: 51, Skipped: 0, Total: 51
 ```
 
 ---

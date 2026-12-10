@@ -82,6 +82,7 @@
         : $"left: {Svg.F((hx + gap) / Width * 100)}%; {top}";
 
     <div class="neuron-hint" style="@pos">
+        <div class="hint-title">@NeuronName(hoverLayer, hoverNeuron)</div>
         <div>net input z = Σ w·a = @h.NetInputs[hoverNeuron].ToString("0.00")</div>
         <div>sigmoid → @h.Activations[hoverNeuron].ToString("0.000")</div>
         <div>pushes: up <span class="pos">+@up.ToString("0.00")</span>, dn <span class="neg">@down.ToString("0.00")</span></div>
@@ -156,6 +157,11 @@
         l == 0
             ? (gridX + (i % res + 0.5) * cell, gridY + (i / res + 0.5) * cell)
             : (ColumnX(l), NeuronY(l, i));
+
+    private string NeuronName(int l, int j) =>
+        l == layers.Count - 1 && j < Labels.Count
+            ? $"output \"{Labels[j]}\""
+            : $"hidden layer {l}, neuron {j}";
 
     private void Hover(int layer, int neuron)
     {

@@ -356,6 +356,11 @@ button,
     z-index: 10;
 }
 
+.neuron-hint .hint-title {
+    font-weight: 600;
+    margin-bottom: 0.15rem;
+}
+
 .network-view .caption {
     font-size: 13px;
     fill: var(--muted);

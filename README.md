@@ -2,6 +2,16 @@
 
 A handmade feedforward neural network in C#, built from scratch as a learning project.
 Supports configurable topology, sigmoid activation, and gradient-descent backpropagation.
+It recognizes handwritten digits, and a browser viewer shows every layer of the
+network at work while you draw.
+
+## Documentation
+
+| Folder | Content |
+| --- | --- |
+| [Doc/Product](Doc/Product/README.md) | What is built and how each part works |
+| [Doc/Theory](Doc/Theory/README.md) | What we learned about neural networks, with our own experiments |
+| [Doc/Dev](Doc/Dev/README.md) | How work is planned and closed; the [backlog](Doc/Dev/Backlog/README.md) |
 
 ---
 
@@ -14,6 +24,7 @@ Supports configurable topology, sigmoid activation, and gradient-descent backpro
 | `NN.Model` | Model file format: DTO, validation, JSON |
 | `NN.Data` | MNIST reader, preprocessing, stroke rasterizer, "none" generator |
 | `NN.Trainer` | Console app: download, train, eval |
+| `NN.Viewer` | Blazor WebAssembly app: draw a digit and watch the network ([Viewer](Doc/Product/Viewer.md)) |
 | `UnitTests` | MSTest tests |
 
 ```text
@@ -301,7 +312,7 @@ dotnet test
 Expected output:
 
 ```text
-Passed!  - Failed: 0, Passed: 51, Skipped: 0, Total: 51
+Passed!  - Failed: 0, Passed: 57, Skipped: 0, Total: 57
 ```
 
 ---

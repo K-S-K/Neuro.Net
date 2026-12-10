@@ -11,7 +11,7 @@ namespace UnitTests.Common
         private string inner_dir = string.Empty;
 
         /// <summary>
-        /// Путь для экспорта результатов
+        /// Path for exporting results
         /// </summary>
         protected string ResultDir
         {
@@ -30,11 +30,11 @@ namespace UnitTests.Common
         }
 
         /// <summary>
-        /// Экспорт результатов
+        /// Export results
         /// </summary>
-        /// <param name="xeActual">Актуальный контент</param>
-        /// <param name="xeExpctd">Ожидаемый контент</param>
-        /// <param name="fnPrefix">Префикс имени файла</param>
+        /// <param name="xeActual">Actual content</param>
+        /// <param name="xeExpctd">Expected content</param>
+        /// <param name="fnPrefix">File name prefix</param>
         protected void ResultSave(XElement xeActual, XElement xeExpctd, string subDirPath, string fnPrefix)
         {
             string path = Path.Combine(ResultDir, subDirPath);
@@ -48,11 +48,11 @@ namespace UnitTests.Common
         }
 
         /// <summary>
-        /// Экспорт результатов
+        /// Export results
         /// </summary>
-        /// <param name="txtActual">Актуальный контент</param>
-        /// <param name="xeExpctd">Ожидаемый контент</param>
-        /// <param name="fnPrefix">Префикс имени файла</param>
+        /// <param name="txtActual">Actual content</param>
+        /// <param name="xeExpctd">Expected content</param>
+        /// <param name="fnPrefix">File name prefix</param>
         protected void ResultSave(string txtActual, string txtExpctd, string subDirPath, string fnPrefix)
         {
             string fileNameExpctd = Path.Combine(ResultDir, subDirPath, string.Format("{0}.Expctd.txt", fnPrefix));
@@ -70,12 +70,12 @@ namespace UnitTests.Common
         }
 
         /// <summary>
-        /// Анализ результатов тестирования
+        /// Analyze test results
         /// </summary>
-        /// <param name="xeActual">Актуальный контент</param>
-        /// <param name="xeExpctd">Ожидаемый контент</param>
-        /// <param name="fnPrefix">Префикс имени файла</param>
-        /// <param name="errMsg">Сообщение об ошибке</param>
+        /// <param name="xeActual">Actual content</param>
+        /// <param name="xeExpctd">Expected content</param>
+        /// <param name="fnPrefix">File name prefix</param>
+        /// <param name="errMsg">Error message</param>
         protected void CompareResult(XElement xeActual, XElement xeExpctd, string subDirPath, string fnPrefix, string errMsg)
         {
             string strActual = xeActual.ToString();
@@ -86,12 +86,12 @@ namespace UnitTests.Common
         }
 
         /// <summary>
-        /// Анализ результатов тестирования
+        /// Analyze test results
         /// </summary>
-        /// <param name="xeActual">Актуальный контент</param>
-        /// <param name="xeExpctd">Ожидаемый контент</param>
-        /// <param name="fnPrefix">Префикс имени файла</param>
-        /// <param name="errMsg">Сообщение об ошибке</param>
+        /// <param name="xeActual">Actual content</param>
+        /// <param name="xeExpctd">Expected content</param>
+        /// <param name="fnPrefix">File name prefix</param>
+        /// <param name="errMsg">Error message</param>
         protected void CompareResult(string txtActual, string txtExpctd, string subDirPath, string fnPrefix, string errMsg)
         {
             ResultSave(txtActual, txtExpctd, subDirPath, fnPrefix);

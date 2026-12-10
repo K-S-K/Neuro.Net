@@ -108,13 +108,20 @@
                 The network
                 <small>line = weight × activation of its source · strongest per neuron</small>
             </h2>
-            <div class="controls">
-                <label>
-                    lines per neuron
-                    <input type="range" min="0" max="20" @bind="topK" @bind:event="oninput" />
-                    <span class="num">@topK</span>
-                </label>
-                <span class="lut" title="Lines weaker than 'low' are hidden; lines at or above 'high' are drawn at full strength. Strength is relative to the strongest line in the layer.">
+            <div class="network-body">
+                <div class="network-controls">
+                    <label>
+                        lines per neuron
+                        <input type="range" min="0" max="20" @bind="topK" @bind:event="oninput" />
+                        <span class="num">@topK</span>
+                    </label>
+                    <span class="legend">
+                        <span><span class="swatch pos"></span>pushes up</span>
+                        <span><span class="swatch neg"></span>pushes down</span>
+                        <span><span class="swatch ring"></span>saturated</span>
+                    </span>
+                </div>
+                <div class="lut" title="Lines weaker than 'low' are hidden; lines at or above 'high' are drawn at full strength. Strength is relative to the strongest line in the layer.">
                     <label>
                         low
                         <input type="range" min="0" max="99" @bind="LutLow" @bind:event="oninput" />
@@ -125,18 +132,15 @@
                         <input type="range" min="1" max="100" @bind="LutHigh" @bind:event="oninput" />
                         <span class="num">@lutHigh%</span>
                     </label>
-                </span>
-                <span class="legend">
-                    <span class="swatch pos"></span>pushes up
-                    <span class="swatch neg"></span>pushes down
-                    <span class="swatch ring"></span>saturated
-                </span>
+                </div>
+                <div class="network-area">
+                    <NetworkView Layers="recognizer.Layers" Labels="recognizer.Model.Labels"
+                                 ValueMin="recognizer.Model.Input.ValueMin" ValueMax="recognizer.Model.Input.ValueMax"
+                                 Winner="recognizer.Winner" TopK="topK"
+                                 LutLow="lutLow / 100.0" LutHigh="lutHigh / 100.0"
+                                 SelectedLayer="selectedLayer" SelectedNeuron="selectedNeuron" OnSelect="OnNeuronSelected" />
+                </div>
             </div>
-            <NetworkView Layers="recognizer.Layers" Labels="recognizer.Model.Labels"
-                         ValueMin="recognizer.Model.Input.ValueMin" ValueMax="recognizer.Model.Input.ValueMax"
-                         Winner="recognizer.Winner" TopK="topK"
-                         LutLow="lutLow / 100.0" LutHigh="lutHigh / 100.0"
-                         SelectedLayer="selectedLayer" SelectedNeuron="selectedNeuron" OnSelect="OnNeuronSelected" />
         </div>
     </section>
 }

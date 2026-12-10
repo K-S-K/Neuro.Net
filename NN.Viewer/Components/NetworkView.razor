@@ -1,11 +1,13 @@
 @using NN.Viewer.Services
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 @* The whole network: the input as a pixel grid, then one column of neurons per layer.
    Lines show the strongest contributions (weight × source activation) into each neuron. *@
 
-<div class="network-view">
-<svg viewBox="0 0 @Width @Height">
+<div class="network-view" @ref="root">
+<svg viewBox="0 0 @Svg.F(Width) @Height">
     @* layer captions *@
-    <text class="caption" x="@Svg.F(gridX + gridSide / 2)" y="16" text-anchor="middle">input @res×@res</text>
+    <text class="caption" x="@Svg.F(InputCaptionX)" y="16" text-anchor="@(reservedPx > 0 ? "start" : "middle")">input @res×@res</text>
     @for (int l = 1; l < layers.Count; l++)
     {
         <g><text class="caption" x="@Svg.F(ColumnX(l))" y="16" text-anchor="middle">@(l == layers.Count - 1 ? "output" : "hidden") @layers[l].Count</text></g>
@@ -108,7 +110,9 @@
 </div>
 
 @code {
-    private const double Width = 1000;
+    private const double MinWidth = 1000;    // viewBox width when the panel is narrow
+    private const double HeaderRem = 7;      // window height not available to the view: panel header + first controls row
+    private const double CaptionGapPx = 24;  // between the LUT sliders and the input caption
     private const double Height = 620;
     private const double Top = 34;       // room for captions
     private const double Bottom = 12;
@@ -135,6 +139,35 @@
     [Parameter] public int SelectedLayer { get; set; } = -1;
     [Parameter] public int SelectedNeuron { get; set; } = -1;
     [Parameter] public EventCallback<(int Layer, int Neuron)> OnSelect { get; set; }
+
+    private ElementReference root;
+    private IJSObjectReference module, observer;
+    private DotNetObjectReference<NetworkView> self;
+
+    // measured by js/layout.js; 0 until the first report
+    private double widthPx, heightPx, reservedPx;
+
+    /// <summary>
+    /// viewBox width. The height is fixed (620); the width follows the panel's proportions,
+    /// so the picture fills the full width and exactly the window height.
+    /// </summary>
+    private double Width
+    {
+        get
+        {
+            if (widthPx <= 0 || heightPx <= 0) return MinWidth;
+            return Math.Max(MinWidth, widthPx / heightPx * Height);
+        }
+    }
+
+    /// <summary>Pixels per viewBox unit.</summary>
+    private double Scale => widthPx > 0 ? widthPx / Width : 1;
+
+    /// <summary>The input caption starts right after the LUT sliders when they share its row.</summary>
+    private double InputCaptionX =>
+        reservedPx > 0
+            ? Math.Max(gridX, (reservedPx + CaptionGapPx) / Scale)
+            : gridX + gridSide / 2;
 
     private IReadOnlyList<LayerState> layers = Array.Empty<LayerState>();
     private double[] input = Array.Empty<double>();
@@ -216,6 +249,44 @@
         }
 
         return (up, upValue, down, downValue);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        self = DotNetObjectReference.Create(this);
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/layout.js");
+        observer = await module.InvokeAsync<IJSObjectReference>("observe", root, self, nameof(OnLayout), HeaderRem);
+    }
+
+    [JSInvokable]
+    public void OnLayout(double width, double height, double reserved)
+    {
+        widthPx = width;
+        heightPx = height;
+        reservedPx = reserved;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (observer != null)
+            {
+                await observer.InvokeVoidAsync("dispose");
+                await observer.DisposeAsync();
+            }
+            if (module != null)
+                await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // page is going away
+        }
+
+        self?.Dispose();
     }
 
     private void Hover(int layer, int neuron)

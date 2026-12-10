@@ -294,29 +294,42 @@ button,
     min-width: 0;
 }
 
-.network-panel .controls {
-    margin: 0 0 0.5rem;
-    flex-wrap: wrap;
-}
-
-.network-panel .controls label {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
 .num {
     min-width: 1.5em;
     font-variant-numeric: tabular-nums;
     color: var(--ink);
 }
 
+/* Row 1: lines per neuron + legend across the panel.
+   Row 2: LUT sliders on the left; the network starts in the same row,
+   so its layer captions line up with the sliders. */
+.network-body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 2rem;
+    row-gap: 0.5rem;
+    align-items: start;
+    color: var(--muted);
+}
+
+.network-controls {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+}
+
+.network-body label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
 .lut {
     display: flex;
     align-items: center;
     gap: 1rem;
-    order: 1;              /* own row under the other controls */
-    flex-basis: 100%;
 }
 
 .lut input[type=range] {
@@ -330,8 +343,29 @@ button,
 .legend {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 1rem;
     font-size: 0.85rem;
+}
+
+/* The LUT sliders and the network share row 2: the network spans the full width,
+   the sliders sit on top of its empty top-left corner, beside the layer captions. */
+.lut {
+    grid-row: 2;
+    grid-column: 1;
+    position: relative;
+    z-index: 1;
+}
+
+.network-area {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
+@media (max-width: 900px) {
+    .network-area {
+        grid-row: 3;           /* narrow window: sliders above the network */
+    }
 }
 
 .swatch {
@@ -339,7 +373,8 @@ button,
     width: 0.9rem;
     height: 0.9rem;
     border-radius: 50%;
-    margin-left: 0.6rem;
+    margin-right: 0.4rem;
+    vertical-align: -0.1rem;
 }
 
 .swatch.pos { background: rgb(10, 125, 85); }
@@ -348,10 +383,8 @@ button,
 
 .network-view {
     position: relative;
-    /* Fit the whole picture in the window: its height (width × 620/1000, the viewBox ratio)
-       must not exceed the window height minus the panel header and two rows of controls. */
-    max-width: calc((100vh - 9rem) * 1000 / 620);
-    margin: 0 auto;
+    width: 100%;              /* never shrink to content inside the grid cell;
+                                 the viewBox width is set from the measured size (js/layout.js) */
 }
 
 .network-view svg {

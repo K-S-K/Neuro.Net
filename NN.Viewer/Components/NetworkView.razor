@@ -111,7 +111,7 @@
 
 @code {
     private const double MinWidth = 1000;    // viewBox width when the panel is narrow
-    private const double HeaderRem = 7;      // window height not available to the view: panel header + first controls row
+    private const double TopGapRem = 0.75;   // free space above the panel border when scrolled to the bottom
     private const double CaptionGapPx = 24;  // between the LUT sliders and the input caption
     private const double Height = 620;
     private const double Top = 34;       // room for captions
@@ -257,7 +257,7 @@
 
         self = DotNetObjectReference.Create(this);
         module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/layout.js");
-        observer = await module.InvokeAsync<IJSObjectReference>("observe", root, self, nameof(OnLayout), HeaderRem);
+        observer = await module.InvokeAsync<IJSObjectReference>("observe", root, self, nameof(OnLayout), TopGapRem);
     }
 
     [JSInvokable]

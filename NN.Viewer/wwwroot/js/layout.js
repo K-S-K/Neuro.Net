@@ -1,9 +1,10 @@
 // Reports the space available to the network view, so the SVG can fill
 // the full panel width and exactly the window height.
 //   width    – width of the view element (px)
-//   height   – window height minus the room taken by the panel header and first controls row (px)
+//   height   – the tallest view that keeps the whole panel (border, header, controls, padding)
+//              plus the page margin below it inside the window (px)
 //   reserved – how far the LUT sliders reach into the top row of the view (px from its left edge), 0 if they don't
-export function observe(view, dotnetRef, method, headerRem) {
+export function observe(view, dotnetRef, method, gapRem) {
     let last = "";
 
     const send = () => {
@@ -19,7 +20,17 @@ export function observe(view, dotnetRef, method, headerRem) {
         }
 
         const width = Math.round(view.clientWidth);
-        const height = Math.max(240, Math.round(window.innerHeight - headerRem * rem));
+        // Everything in the panel above and below the view does not depend on the view's height,
+        // so measure it and give the view the rest of the window.
+        const panel = view.closest(".panel") ?? view;
+        const p = panel.getBoundingClientRect();
+        const above = box.top - p.top;                  // panel border, padding, heading, controls
+        const below = p.bottom - box.bottom;            // panel padding and border
+        const pageBelow = panel.parentElement
+            ? parseFloat(getComputedStyle(panel.parentElement).paddingBottom) || 0
+            : 0;                                        // page margin under the panel
+        const gap = gapRem * rem;                       // free space above the panel's top border
+        const height = Math.max(240, Math.floor(window.innerHeight - above - below - pageBelow - gap));
         const key = `${width}|${height}|${Math.round(reserved)}`;
         if (key === last || width === 0) return;                   // nothing changed: no re-render
         last = key;

@@ -59,6 +59,15 @@ public static class StrokeRasterizer
         }
     }
 
+    /// <summary>Ink 0..1 → bytes 0..255 (MNIST convention).</summary>
+    public static byte[] ToBytes(ReadOnlySpan<double> ink)
+    {
+        byte[] pixels = new byte[ink.Length];
+        for (int i = 0; i < ink.Length; i++)
+            pixels[i] = (byte)Math.Round(Math.Clamp(ink[i], 0.0, 1.0) * 255.0);
+        return pixels;
+    }
+
     private static double DistanceToSegment(double px, double py, StrokePoint a, StrokePoint b)
     {
         double dx = b.X - a.X, dy = b.Y - a.Y;

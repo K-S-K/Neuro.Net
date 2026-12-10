@@ -15,6 +15,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NN.Data", "NN.Data\NN.Data.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NN.Trainer", "NN.Trainer\NN.Trainer.csproj", "{BD152C7E-F61E-4107-A47C-540C34073D4E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NN.Viewer", "NN.Viewer\NN.Viewer.csproj", "{552BE95C-C7FB-4181-B149-9B525584D018}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -97,6 +99,18 @@ Global
 		{BD152C7E-F61E-4107-A47C-540C34073D4E}.Release|x64.Build.0 = Release|Any CPU
 		{BD152C7E-F61E-4107-A47C-540C34073D4E}.Release|x86.ActiveCfg = Release|Any CPU
 		{BD152C7E-F61E-4107-A47C-540C34073D4E}.Release|x86.Build.0 = Release|Any CPU
+		{552BE95C-C7FB-4181-B149-9B525584D018}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{552BE95C-C7FB-4181-B149-9B525584D018}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{552BE95C-C7FB-4181-B149-9B525584D018}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{552BE95C-C7FB-4181-B149-9B525584D018}.Debug|x64.Build.0 = Debug|Any CPU
+		{552BE95C-C7FB-4181-B149-9B525584D018}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{552BE95C-C7FB-4181-B149-9B525584D018}.Debug|x86.Build.0 = Debug|Any CPU
+		{552BE95C-C7FB-4181-B149-9B525584D018}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{552BE95C-C7FB-4181-B149-9B525584D018}.Release|Any CPU.Build.0 = Release|Any CPU
+		{552BE95C-C7FB-4181-B149-9B525584D018}.Release|x64.ActiveCfg = Release|Any CPU
+		{552BE95C-C7FB-4181-B149-9B525584D018}.Release|x64.Build.0 = Release|Any CPU
+		{552BE95C-C7FB-4181-B149-9B525584D018}.Release|x86.ActiveCfg = Release|Any CPU
+		{552BE95C-C7FB-4181-B149-9B525584D018}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

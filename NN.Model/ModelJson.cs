@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace NN.Model;
 
@@ -49,10 +50,22 @@ public static class ModelJson
         return Deserialize(File.ReadAllText(path));
     }
 
+    /// <remarks>
+    /// The type metadata comes from the source-generated <see cref="ModelJsonContext"/>,
+    /// not from runtime reflection. A trimmed build (Blazor WebAssembly in Release)
+    /// removes unused reflection metadata, and reflection-based loading would break there.
+    /// </remarks>
     private static JsonSerializerOptions CreateOptions(bool indented) => new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         WriteIndented = indented,
+        TypeInfoResolver = ModelJsonContext.Default,
     };
+}
+
+/// <summary>Compile-time generated JSON metadata for the model types.</summary>
+[JsonSerializable(typeof(NetworkModel))]
+internal partial class ModelJsonContext : JsonSerializerContext
+{
 }

@@ -93,7 +93,7 @@ public static class NoneGenerator
                 break;
         }
 
-        return ToBytes(ink);
+        return StrokeRasterizer.ToBytes(ink);
     }
 
     /// <summary>
@@ -125,13 +125,5 @@ public static class NoneGenerator
         }
 
         return points;
-    }
-
-    private static byte[] ToBytes(double[] ink)
-    {
-        byte[] pixels = new byte[ink.Length];
-        for (int i = 0; i < ink.Length; i++)
-            pixels[i] = (byte)Math.Round(Math.Clamp(ink[i], 0.0, 1.0) * 255.0);
-        return pixels;
     }
 }

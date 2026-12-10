@@ -1,0 +1,175 @@
+﻿@page "/"
+@using NN.Data
+@using NN.Model
+@using NN.Viewer.Components
+@using NN.Viewer.Services
+
+<PageTitle>Neuro.Net viewer</PageTitle>
+
+<header class="toolbar">
+    <h1>Neuro.Net</h1>
+
+    <label>
+        Model
+        <select value="@selectedName" @onchange="OnModelSelected">
+            @foreach (string name in ModelLibrary.Names)
+            {
+                <option value="@name">@name</option>
+            }
+            @if (loadedFileName != null)
+            {
+                <option value="@FileOption">@loadedFileName (file)</option>
+            }
+        </select>
+    </label>
+
+    <label class="file-button">
+        Load file…
+        <InputFile OnChange="OnFileChosen" accept=".json" />
+    </label>
+
+    @if (recognizer.Model != null)
+    {
+        <span class="model-info">
+            @Topology(recognizer.Model)
+            @if (recognizer.Model.Training?.TestAccuracy is double acc)
+            {
+                <text> · test accuracy @((acc * 100).ToString("0.00"))%</text>
+            }
+        </span>
+    }
+</header>
+
+@if (error != null)
+{
+    <div class="error">@error</div>
+}
+
+<main class="workspace">
+    <section class="panel draw-panel">
+        <h2>Draw a digit</h2>
+        <DrawingCanvas @ref="drawing" OnStrokes="OnStrokes" />
+        <div class="controls">
+            <button @onclick="Clear">Clear</button>
+            <label title="Skip MNIST-style scaling and centring: the whole canvas is simply shrunk to the input grid.">
+                <input type="checkbox" checked="@recognizer.Raw" @onchange="OnRawChanged" />
+                raw (no normalization)
+            </label>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>What the network sees <small>@recognizer.Resolution×@recognizer.Resolution</small></h2>
+        @if (recognizer.Model != null)
+        {
+            <InputGrid Values="recognizer.Input" Resolution="recognizer.Resolution"
+                       ValueMin="recognizer.Model.Input.ValueMin" ValueMax="recognizer.Model.Input.ValueMax" />
+        }
+        <p class="timing">
+            preprocessing @recognizer.PreprocessMs.ToString("0.0") ms ·
+            forward pass @recognizer.ForwardMs.ToString("0.0") ms
+        </p>
+    </section>
+
+    <section class="panel answer-panel">
+        <h2>Answer</h2>
+        @if (recognizer.Model != null)
+        {
+            <div class="answer">@AnswerText()</div>
+            <OutputBars Labels="recognizer.Model.Labels" Values="recognizer.Outputs"
+                        Winner="recognizer.Winner" Active="true" />
+        }
+    </section>
+</main>
+
+@code {
+    private const string FileOption = "__file__";
+
+    private readonly Recognizer recognizer = new Recognizer();
+    private DrawingCanvas drawing;
+    private string selectedName;
+    private string loadedFileName;
+    private NetworkModel loadedFileModel;
+    private string error;
+
+    protected override void OnInitialized()
+    {
+        if (ModelLibrary.Names.Count > 0)
+            Select(ModelLibrary.Names[0]);
+        else
+            error = "No embedded models found. Train one with NN.Trainer and rebuild the viewer.";
+    }
+
+    private void OnModelSelected(ChangeEventArgs e)
+    {
+        string name = e.Value?.ToString();
+        if (name == FileOption)
+        {
+            selectedName = FileOption;
+            Apply(() => recognizer.SetModel(loadedFileModel));
+        }
+        else
+        {
+            Select(name);
+        }
+    }
+
+    private void Select(string name)
+    {
+        selectedName = name;
+        Apply(() => recognizer.SetModel(ModelLibrary.Load(name)));
+    }
+
+    private async Task OnFileChosen(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            using Stream s = e.File.OpenReadStream(maxAllowedSize: 32 * 1024 * 1024);
+            using StreamReader reader = new StreamReader(s);
+            NetworkModel model = ModelJson.Deserialize(await reader.ReadToEndAsync());
+
+            recognizer.SetModel(model);
+            loadedFileModel = model;
+            loadedFileName = e.File.Name;
+            selectedName = FileOption;
+            error = null;
+        }
+        catch (Exception ex) when (ex is ModelFormatException or NotSupportedException or IOException)
+        {
+            error = $"Cannot load {e.File.Name}: {ex.Message}";
+        }
+    }
+
+    private void Apply(Action action)
+    {
+        try
+        {
+            action();
+            error = null;
+        }
+        catch (Exception ex) when (ex is ModelFormatException or NotSupportedException or ArgumentException)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private void OnStrokes(IReadOnlyList<IReadOnlyList<StrokePoint>> strokes) => recognizer.SetStrokes(strokes);
+
+    private void OnRawChanged(ChangeEventArgs e) => recognizer.SetRaw(e.Value is true);
+
+    private async Task Clear() => await drawing.Clear();
+
+    private string AnswerText()
+    {
+        string label = recognizer.Model.Labels[recognizer.Winner];
+        string confidence = recognizer.Outputs[recognizer.Winner].ToString("0.00");
+
+        if (label == "none")
+            return recognizer.HasInk ? $"Not a digit ({confidence})" : $"Empty — \"none\" ({confidence})";
+
+        return $"{label}  ({confidence})";
+    }
+
+    private static string Topology(NetworkModel m) =>
+        string.Join("-", new[] { m.Input.Width * m.Input.Height }.Concat(m.Layers.Select(l => l.Outputs)));
+}

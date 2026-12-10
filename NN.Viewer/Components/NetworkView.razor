@@ -32,13 +32,14 @@
 
         foreach (Contribution c in lines)
         {
-            double t = Math.Abs(c.Value) / max;
+            double t = Lut(Math.Abs(c.Value) / max);
+            if (t < 0) continue;                       // below the LUT's low point: not drawn
             bool focus = SelectedLayer < 0 || (SelectedLayer == l && SelectedNeuron == c.Target);
             (double x1, double y1) = SourcePoint(l - 1, c.Source);
             <line x1="@Svg.F(x1)" y1="@Svg.F(y1)" x2="@Svg.F(ColumnX(l))" y2="@Svg.F(NeuronY(l, c.Target))"
                   stroke="@(c.Value >= 0 ? Svg.Positive : Svg.Negative)"
                   stroke-width="@Svg.F(0.6 + 2.4 * t)"
-                  stroke-opacity="@Svg.F((0.1 + 0.8 * t) * (focus ? 1 : 0.12))" />
+                  stroke-opacity="@Svg.F((0.15 + 0.85 * t) * (focus ? 1 : 0.12))" />
         }
     }
 
@@ -122,6 +123,14 @@
     /// <summary>How many incoming lines to draw per neuron.</summary>
     [Parameter] public int TopK { get; set; } = 5;
 
+    /// <summary>
+    /// Line LUT, both in 0..1 of the strongest line in the layer: lines weaker than
+    /// <see cref="LutLow"/> are hidden, lines at or above <see cref="LutHigh"/> are drawn
+    /// at full strength, and the range between is stretched to full visibility.
+    /// </summary>
+    [Parameter] public double LutLow { get; set; }
+    [Parameter] public double LutHigh { get; set; } = 1;
+
     /// <summary>Selected neuron (layer index into <see cref="Layers"/>), or −1.</summary>
     [Parameter] public int SelectedLayer { get; set; } = -1;
     [Parameter] public int SelectedNeuron { get; set; } = -1;
@@ -146,6 +155,14 @@
         gridX = Left;
         gridY = Top + (Height - Top - Bottom - gridSide) / 2;
         cell = gridSide / res;
+    }
+
+    /// <summary>Relative line strength 0..1 → visibility 0..1, or −1 to hide the line.</summary>
+    private double Lut(double t)
+    {
+        if (t < LutLow) return -1;
+        double span = LutHigh - LutLow;
+        return span <= 0 ? 1 : Math.Clamp((t - LutLow) / span, 0, 1);
     }
 
     private double Ink(double v) => Math.Clamp((v - ValueMin) / (ValueMax - ValueMin), 0, 1);

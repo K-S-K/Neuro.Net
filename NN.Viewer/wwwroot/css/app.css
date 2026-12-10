@@ -311,6 +311,22 @@ button,
     color: var(--ink);
 }
 
+.lut {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    order: 1;              /* own row under the other controls */
+    flex-basis: 100%;
+}
+
+.lut input[type=range] {
+    width: 7rem;
+}
+
+.lut .num {
+    min-width: 2.6em;
+}
+
 .legend {
     display: flex;
     align-items: center;
@@ -333,8 +349,8 @@ button,
 .network-view {
     position: relative;
     /* Fit the whole picture in the window: its height (width × 620/1000, the viewBox ratio)
-       must not exceed the window height minus the panel header and controls. */
-    max-width: calc((100vh - 7rem) * 1000 / 620);
+       must not exceed the window height minus the panel header and two rows of controls. */
+    max-width: calc((100vh - 9rem) * 1000 / 620);
     margin: 0 auto;
 }
 

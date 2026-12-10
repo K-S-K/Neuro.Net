@@ -114,6 +114,18 @@
                     <input type="range" min="0" max="20" @bind="topK" @bind:event="oninput" />
                     <span class="num">@topK</span>
                 </label>
+                <span class="lut" title="Lines weaker than 'low' are hidden; lines at or above 'high' are drawn at full strength. Strength is relative to the strongest line in the layer.">
+                    <label>
+                        low
+                        <input type="range" min="0" max="99" @bind="LutLow" @bind:event="oninput" />
+                        <span class="num">@lutLow%</span>
+                    </label>
+                    <label>
+                        high
+                        <input type="range" min="1" max="100" @bind="LutHigh" @bind:event="oninput" />
+                        <span class="num">@lutHigh%</span>
+                    </label>
+                </span>
                 <span class="legend">
                     <span class="swatch pos"></span>pushes up
                     <span class="swatch neg"></span>pushes down
@@ -123,6 +135,7 @@
             <NetworkView Layers="recognizer.Layers" Labels="recognizer.Model.Labels"
                          ValueMin="recognizer.Model.Input.ValueMin" ValueMax="recognizer.Model.Input.ValueMax"
                          Winner="recognizer.Winner" TopK="topK"
+                         LutLow="lutLow / 100.0" LutHigh="lutHigh / 100.0"
                          SelectedLayer="selectedLayer" SelectedNeuron="selectedNeuron" OnSelect="OnNeuronSelected" />
         </div>
     </section>
@@ -138,6 +151,21 @@
     private NetworkModel loadedFileModel;
     private string error;
     private int topK = 5;
+    private int lutLow = 0;
+    private int lutHigh = 100;
+
+    /// <summary>LUT sliders: moving one past the other pushes the other along, so low &lt; high always.</summary>
+    private int LutLow
+    {
+        get => lutLow;
+        set { lutLow = Math.Clamp(value, 0, 99); if (lutHigh <= lutLow) lutHigh = lutLow + 1; }
+    }
+
+    private int LutHigh
+    {
+        get => lutHigh;
+        set { lutHigh = Math.Clamp(value, 1, 100); if (lutLow >= lutHigh) lutLow = lutHigh - 1; }
+    }
     private int selectedLayer = -1;
     private int selectedNeuron = -1;
 

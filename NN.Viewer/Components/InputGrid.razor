@@ -1,0 +1,31 @@
+@* What the network actually receives: one cell per input value. *@
+
+<svg class="input-grid" viewBox="0 0 @Resolution @Resolution" shape-rendering="crispEdges">
+    @for (int y = 0; y < Resolution; y++)
+    {
+        for (int x = 0; x < Resolution; x++)
+        {
+            <rect x="@x" y="@y" width="1" height="1" fill="@Fill(Values[y * Resolution + x])" />
+        }
+    }
+    @* grid lines *@
+    @for (int i = 1; i < Resolution; i++)
+    {
+        <line x1="@i" y1="0" x2="@i" y2="@Resolution" />
+        <line x1="0" y1="@i" x2="@Resolution" y2="@i" />
+    }
+</svg>
+
+@code {
+    [Parameter] public double[] Values { get; set; }
+    [Parameter] public int Resolution { get; set; }
+    [Parameter] public double ValueMin { get; set; }
+    [Parameter] public double ValueMax { get; set; } = 1;
+
+    private string Fill(double v)
+    {
+        double ink = Math.Clamp((v - ValueMin) / (ValueMax - ValueMin), 0, 1);
+        int g = (int)Math.Round(255 * (1 - ink));
+        return $"rgb({g},{g},{g})";
+    }
+}

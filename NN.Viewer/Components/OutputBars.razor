@@ -1,0 +1,26 @@
+@* One bar per output neuron; height = activation (0..1). *@
+
+<div class="output-bars">
+    @for (int i = 0; i < Labels.Count; i++)
+    {
+        double v = i < Values.Length ? Values[i] : 0;
+        bool win = Active && i == Winner;
+
+        <div class="output-bar @(win ? "win" : "")" title="@Labels[i]: @v.ToString("0.000")">
+            <div class="value">@(Active ? v.ToString("0.00") : "")</div>
+            <div class="track">
+                <div class="fill" style="height: @((Active ? v * 100 : 0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+            </div>
+            <div class="label">@Labels[i]</div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<string> Labels { get; set; } = Array.Empty<string>();
+    [Parameter] public double[] Values { get; set; } = Array.Empty<double>();
+    [Parameter] public int Winner { get; set; } = -1;
+
+    /// <summary>False while nothing is drawn: bars are shown empty.</summary>
+    [Parameter] public bool Active { get; set; }
+}

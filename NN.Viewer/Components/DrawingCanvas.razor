@@ -1,0 +1,60 @@
+@using NN.Data
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<canvas @ref="canvas" class="draw-canvas"></canvas>
+
+@code {
+    /// <summary>Raised with all strokes (canvas units 0..1) whenever the drawing changes.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<IReadOnlyList<StrokePoint>>> OnStrokes { get; set; }
+
+    private ElementReference canvas;
+    private IJSObjectReference module;
+    private IJSObjectReference handle;
+    private DotNetObjectReference<DrawingCanvas> self;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        self = DotNetObjectReference.Create(this);
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/drawing.js");
+        handle = await module.InvokeAsync<IJSObjectReference>("init", canvas, self, nameof(ReceiveStrokes));
+    }
+
+    [JSInvokable]
+    public Task ReceiveStrokes(double[][][] strokes)
+    {
+        IReadOnlyList<StrokePoint>[] converted = strokes
+            .Select(s => (IReadOnlyList<StrokePoint>)s.Select(p => new StrokePoint(p[0], p[1])).ToArray())
+            .ToArray();
+
+        return OnStrokes.InvokeAsync(converted);
+    }
+
+    public async Task Clear()
+    {
+        if (handle != null)
+            await handle.InvokeVoidAsync("clear");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (handle != null)
+            {
+                await handle.InvokeVoidAsync("dispose");
+                await handle.DisposeAsync();
+            }
+            if (module != null)
+                await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // page is going away — nothing to clean up on the JS side
+        }
+
+        self?.Dispose();
+    }
+}

@@ -1,0 +1,27 @@
+@using NN.Viewer.Services
+@* Invisible hover targets, one per input cell. Re-rendered only when the grid geometry
+   changes, so a new drawing does not rebuild hundreds of event handlers. *@
+
+@for (int p = 0; p < Resolution * Resolution; p++)
+{
+    int pixel = p;
+    <rect class="cell-target" x="@Svg.F(X + (p % Resolution) * Cell)" y="@Svg.F(Y + (p / Resolution) * Cell)"
+          width="@Svg.F(Cell)" height="@Svg.F(Cell)"
+          @onmouseover="() => OnHover.InvokeAsync(pixel)" @onmouseout="() => OnHover.InvokeAsync(-1)" />
+}
+
+@code {
+    [Parameter] public int Resolution { get; set; }
+    [Parameter] public double X { get; set; }
+    [Parameter] public double Y { get; set; }
+    [Parameter] public double Cell { get; set; }
+
+    /// <summary>Pixel index under the mouse, or −1 when it leaves.</summary>
+    [Parameter] public EventCallback<int> OnHover { get; set; }
+
+    private (int, double, double, double) rendered;
+
+    protected override bool ShouldRender() => rendered != (Resolution, X, Y, Cell);
+
+    protected override void OnAfterRender(bool firstRender) => rendered = (Resolution, X, Y, Cell);
+}

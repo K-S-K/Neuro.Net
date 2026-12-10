@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\NN.Matrix\NN.Matrix.csproj" />
+    <ProjectReference Include="..\NN.Model\NN.Model.csproj" />
   </ItemGroup>
 </Project>

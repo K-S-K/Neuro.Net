@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NN.Model\NN.Model.csproj" />
+    <ProjectReference Include="..\NN.Solver\NN.Solver.csproj" />
+    <ProjectReference Include="..\NN.Data\NN.Data.csproj" />
+  </ItemGroup>
+
+  <!-- Reference models are embedded in the assembly: no fetch, no file list to maintain. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\models\*.model.json" LogicalName="models/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

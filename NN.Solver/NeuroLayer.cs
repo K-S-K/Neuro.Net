@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace NN.Solver;
 
-public class NeuroLayer : INeuroLayer
+public class NeuroLayer : INeuroLayer, ILayerView
 {
     #region -> Events
     public event NeuroImpulseDelegate NeuroImpulse;
@@ -13,6 +13,11 @@ public class NeuroLayer : INeuroLayer
 
     #region -> Data
     private readonly object sync;
+
+    /// <summary>
+    /// weights[outputNeuron, inputNeuron] — dimensions are [countOut x countIn].
+    /// Null for the input layer: it is a passthrough and has nothing to train.
+    /// </summary>
     private readonly Matrix.Matrix weights;
     private readonly Dictionary<int, NeuroItem> nucleus;
     private readonly Dictionary<int, NeuroSignal> input;
@@ -28,11 +33,19 @@ public class NeuroLayer : INeuroLayer
 
     public LayerRole Role { get; }
 
+    public ActivationFooType Activation { get; }
+
+    public int InputCount => input.Count;
+
+    public int OutputCount => output.Count;
+
+    public bool HasWeights => weights != null;
+
     /// <summary>
     /// Dendrites terminal
     /// </summary>
     /// <remarks>
-    /// Must be filled from 
+    /// Must be filled from
     /// pervious layer or input
     /// </remarks>
     public IEnumerable<INeuroTransmitter> Dendrites => input.Values;
@@ -41,7 +54,7 @@ public class NeuroLayer : INeuroLayer
     /// Axon terminal
     /// </summary>
     /// <remarks>
-    /// Must be filled from 
+    /// Must be filled from
     /// nucleus activators
     /// </remarks>
     public IEnumerable<INeuroTransmitter> SynapticKnobs => output.Values;
@@ -61,13 +74,37 @@ public class NeuroLayer : INeuroLayer
     }
 
     /// <summary>
+    /// Same as <see cref="ProcessData(IEnumerable{INeuroTransmitter})"/>, but takes
+    /// plain values: incoming[i] goes to input i. No allocations.
+    /// </summary>
+    public void ProcessData(ReadOnlySpan<double> incoming)
+    {
+        if (incoming.Length != input.Count)
+            throw new ArgumentException($"Layer {this} expects {input.Count} inputs, got {incoming.Length}.");
+
+        lock (sync)
+        {
+            for (int i = 0; i < incoming.Length; i++)
+                input[i].Value = incoming[i];
+
+            ComputeAndNotify();
+        }
+    }
+
+    /// <summary>
     /// Backpropagate errors through this layer and update weights.
     /// Returns the error signal for the previous layer.
     /// </summary>
     /// <param name="errors">Error for each output neuron of this layer</param>
     /// <param name="learningRate">Learning rate</param>
-    public double[] Backpropagate(double[] errors, double learningRate)
+    /// <param name="computePreviousErrors">
+    /// False for the first trainable layer: nobody needs errors for the input layer,
+    /// so the W^T * delta step is skipped and null is returned.
+    /// </param>
+    public double[] Backpropagate(double[] errors, double learningRate, bool computePreviousErrors = true)
     {
+        RequireWeights();
+
         int outCount = output.Count;
         int inCount = input.Count;
 
@@ -76,21 +113,25 @@ public class NeuroLayer : INeuroLayer
         for (int i = 0; i < outCount; i++)
         {
             double o = output[i].Value;
-            double deriv = Role == LayerRole.Input ? 1.0 : o * (1.0 - o);
+            double deriv = Activation == ActivationFooType.Identity ? 1.0 : o * (1.0 - o);
             deltas[i] = errors[i] * deriv;
         }
 
         // propagate error back through weight matrix: W^T * delta
-        double[] prevErrors = new double[inCount];
-        for (int j = 0; j < inCount; j++)
-            for (int i = 0; i < outCount; i++)
-                prevErrors[j] += weights[i, j] * deltas[i];
+        // (must use the weights *before* the update below)
+        double[] prevErrors = null;
+        if (computePreviousErrors)
+        {
+            prevErrors = new double[inCount];
+            for (int j = 0; j < inCount; j++)
+                for (int i = 0; i < outCount; i++)
+                    prevErrors[j] += weights[i, j] * deltas[i];
+        }
 
-        // update weights (input layer is a passthrough — nothing to train)
-        if (Role != LayerRole.Input)
-            for (int i = 0; i < outCount; i++)
-                for (int j = 0; j < inCount; j++)
-                    weights[i, j] += learningRate * deltas[i] * input[j].Value;
+        // update weights
+        for (int i = 0; i < outCount; i++)
+            for (int j = 0; j < inCount; j++)
+                weights[i, j] += learningRate * deltas[i] * input[j].Value;
 
         return prevErrors;
     }
@@ -101,21 +142,81 @@ public class NeuroLayer : INeuroLayer
     /// </summary>
     public void SetWeights(double[,] w)
     {
-        for (int i = 0; i < w.GetLength(0); i++)
-            for (int j = 0; j < w.GetLength(1); j++)
+        RequireWeights();
+
+        if (w.GetLength(0) != OutputCount || w.GetLength(1) != InputCount)
+            throw new ArgumentException(
+                $"Layer {this} expects weights [{OutputCount}, {InputCount}], got [{w.GetLength(0)}, {w.GetLength(1)}].");
+
+        for (int i = 0; i < OutputCount; i++)
+            for (int j = 0; j < InputCount; j++)
                 weights[i, j] = w[i, j];
     }
 
     /// <summary>
-    /// Re-initialize all trainable weights with uniform random values in [-0.5, 0.5].
-    /// The input layer is a passthrough and is not affected.
+    /// Overwrite the weight matrix from a flat row-major array [out * InputCount + in].
     /// </summary>
-    public void RandomizeWeights(Random rnd)
+    public void SetWeights(ReadOnlySpan<double> rowMajor)
     {
-        if (Role == LayerRole.Input) return;
+        RequireWeights();
+
+        if (rowMajor.Length != OutputCount * InputCount)
+            throw new ArgumentException(
+                $"Layer {this} expects {OutputCount} x {InputCount} = {OutputCount * InputCount} weights, got {rowMajor.Length}.");
+
+        int k = 0;
+        for (int i = 0; i < OutputCount; i++)
+            for (int j = 0; j < InputCount; j++)
+                weights[i, j] = rowMajor[k++];
+    }
+
+    /// <summary>
+    /// Re-initialize all trainable weights. The input layer is not affected.
+    /// </summary>
+    public void RandomizeWeights(Random rnd, WeightInit init = WeightInit.ScaledNormal)
+    {
+        if (!HasWeights) return;
+
+        double sigma = 1.0 / Math.Sqrt(InputCount);
+
         for (int i = 0; i < weights.Row; i++)
             for (int j = 0; j < weights.Col; j++)
-                weights[i, j] = rnd.NextDouble() - 0.5;
+                weights[i, j] = init == WeightInit.Uniform
+                    ? rnd.NextDouble() - 0.5
+                    : NextGaussian(rnd) * sigma;
+    }
+
+    public double GetWeight(int outNeuron, int inNeuron)
+    {
+        RequireWeights();
+        return weights[outNeuron, inNeuron];
+    }
+
+    public void CopyWeightsTo(Span<double> target)
+    {
+        RequireWeights();
+        RequireLength(target, OutputCount * InputCount);
+
+        int k = 0;
+        for (int i = 0; i < OutputCount; i++)
+            for (int j = 0; j < InputCount; j++)
+                target[k++] = weights[i, j];
+    }
+
+    public void CopyActivationsTo(Span<double> target)
+    {
+        RequireLength(target, OutputCount);
+
+        for (int i = 0; i < OutputCount; i++)
+            target[i] = output[i].Value;
+    }
+
+    public void CopyNetInputsTo(Span<double> target)
+    {
+        RequireLength(target, OutputCount);
+
+        for (int i = 0; i < OutputCount; i++)
+            target[i] = nucleus[i].NetInput;
     }
 
     public override string ToString()
@@ -142,6 +243,11 @@ public class NeuroLayer : INeuroLayer
             }
         }
 
+        ComputeAndNotify();
+    }
+
+    private void ComputeAndNotify()
+    {
         // 2) Next, we must calculate outputs
         foreach (NeuroItem core in nucleus.Values)
         {
@@ -190,12 +296,37 @@ public class NeuroLayer : INeuroLayer
 
         dataSum.Value = val;
     }
+
+    private void RequireWeights()
+    {
+        if (!HasWeights)
+            throw new InvalidOperationException($"Layer {this} is a passthrough and has no weights.");
+    }
+
+    private static void RequireLength(Span<double> target, int length)
+    {
+        if (target.Length < length)
+            throw new ArgumentException($"Target buffer too small: need {length}, got {target.Length}.");
+    }
+
+    /// <summary>
+    /// Standard normal sample (mean 0, sd 1) via the Box–Muller transform.
+    /// </summary>
+    private static double NextGaussian(Random rnd)
+    {
+        double u1 = 1.0 - rnd.NextDouble(); // (0, 1] — avoids Log(0)
+        double u2 = rnd.NextDouble();
+        return Math.Sqrt(-2.0 * Math.Log(u1)) * Math.Cos(2.0 * Math.PI * u2);
+    }
     #endregion
 
 
     #region -> Ctor
     public NeuroLayer(int id, int countIn, int countOut, LayerRole role)
     {
+        if (role == LayerRole.Input && countIn != countOut)
+            throw new ArgumentException($"Input layer must have countIn == countOut, got {countIn} and {countOut}.");
+
         sync = new object();
         Role = role;
         LayerID = id;
@@ -204,13 +335,12 @@ public class NeuroLayer : INeuroLayer
         input = [];
         output = [];
 
-        // weights[outputNeuron, inputNeuron] — dimensions are [countOut x countIn]
-        weights = Role == LayerRole.Input
-            ? Matrix.Matrix.One(countOut, countIn)
-            : Matrix.Matrix.Random(countOut, countIn);
+        Activation = Role == LayerRole.Input ? ActivationFooType.Identity : ActivationFooType.Sigmoid;
 
-        ActivationFooType activation =
-            Role == LayerRole.Input ? ActivationFooType.Identity : ActivationFooType.Sigmoid;
+        if (Role != LayerRole.Input)
+        {
+            weights = new Matrix.Matrix(countOut, countIn);
+        }
 
         for (int num = 0; num < countIn; num++)
         {
@@ -220,11 +350,13 @@ public class NeuroLayer : INeuroLayer
         for (int num = 0; num < countOut; num++)
         {
             NeuroItem ni =
-                new NeuroItem(num, TransmitInput, activation);
+                new NeuroItem(num, TransmitInput, Activation);
 
             nucleus.Add(num, ni);
             output.Add(num, new NeuroSignal(num));
         }
+
+        RandomizeWeights(new Random());
     }
     #endregion
 }

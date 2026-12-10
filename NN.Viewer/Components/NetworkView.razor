@@ -1,0 +1,297 @@
+@using NN.Viewer.Services
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@* The whole network: the input as a pixel grid, then one column of neurons per layer.
+   Lines show the strongest contributions (weight × source activation) into each neuron. *@
+
+<div class="network-view" @ref="root">
+<svg viewBox="0 0 @Svg.F(Width) @Height">
+    @* layer captions *@
+    <text class="caption" x="@Svg.F(InputCaptionX)" y="16" text-anchor="@(reservedPx > 0 ? "start" : "middle")">input @res×@res</text>
+    @for (int l = 1; l < layers.Count; l++)
+    {
+        <g><text class="caption" x="@Svg.F(ColumnX(l))" y="16" text-anchor="middle">@(l == layers.Count - 1 ? "output" : "hidden") @layers[l].Count</text></g>
+    }
+
+    @* input grid: background plus the cells that carry ink *@
+    <rect x="@Svg.F(gridX)" y="@Svg.F(gridY)" width="@Svg.F(gridSide)" height="@Svg.F(gridSide)" class="grid-frame" />
+    @for (int p = 0; p < input.Length; p++)
+    {
+        double ink = Ink(input[p]);
+        if (ink < 0.02) continue;
+        <rect x="@Svg.F(gridX + (p % res) * cell)" y="@Svg.F(gridY + (p / res) * cell)"
+              width="@Svg.F(cell)" height="@Svg.F(cell)" fill="@Svg.Grey(ink)" />
+    }
+
+    <GridHoverTargets Resolution="res" X="gridX" Y="gridY" Cell="cell" OnHover="p => Hover(p >= 0 ? 0 : -1, p)" />
+
+    @* contribution lines, layer by layer *@
+    @for (int l = 1; l < layers.Count; l++)
+    {
+        List<Contribution> lines = Contributions.TopK(layers[l - 1], layers[l], TopK);
+        double max = lines.Count == 0 ? 0 : lines.Max(c => Math.Abs(c.Value));
+        if (max <= 0) continue;
+
+        foreach (Contribution c in lines)
+        {
+            double t = Lut(Math.Abs(c.Value) / max);
+            if (t < 0) continue;                       // below the LUT's low point: not drawn
+            bool focus = SelectedLayer < 0 || (SelectedLayer == l && SelectedNeuron == c.Target);
+            (double x1, double y1) = SourcePoint(l - 1, c.Source);
+            <line x1="@Svg.F(x1)" y1="@Svg.F(y1)" x2="@Svg.F(ColumnX(l))" y2="@Svg.F(NeuronY(l, c.Target))"
+                  stroke="@(c.Value >= 0 ? Svg.Positive : Svg.Negative)"
+                  stroke-width="@Svg.F(0.6 + 2.4 * t)"
+                  stroke-opacity="@Svg.F((0.15 + 0.85 * t) * (focus ? 1 : 0.12))" />
+        }
+    }
+
+    @* neurons *@
+    @for (int l = 1; l < layers.Count; l++)
+    {
+        LayerState layer = layers[l];
+        double x = ColumnX(l);
+        double r = Radius(l);
+        bool isOutput = l == layers.Count - 1;
+
+        for (int j = 0; j < layer.Count; j++)
+        {
+            int li = l, nj = j;
+            double y = NeuronY(l, j);
+            string css = "neuron"
+                         + (layer.IsSaturated(j) ? " saturated" : "")
+                         + (isOutput && j == Winner ? " winner" : "")
+                         + (l == SelectedLayer && j == SelectedNeuron ? " selected" : "");
+
+            <circle class="@css" cx="@Svg.F(x)" cy="@Svg.F(y)" r="@Svg.F(r)" fill="@Svg.Grey(layer.Activations[j])"
+                    @onclick="() => OnSelect.InvokeAsync((li, nj))"
+                    @onmouseover="() => Hover(li, nj)" @onmouseout="() => Hover(-1, -1)" />
+
+            @if (isOutput && j < Labels.Count)
+            {
+                <g><text class="@(j == Winner ? "out-label winner" : "out-label")" x="@Svg.F(x + r + 6)" y="@Svg.F(y)"
+                      dominant-baseline="central" font-size="@Svg.F(Math.Min(15, Spacing(l) * 0.75))">@Labels[j]</text></g>
+            }
+        }
+    }
+</svg>
+
+@if (hoverLayer == 0 && hoverNeuron >= 0 && hoverNeuron < input.Length && layers.Count > 1)
+{
+    int px = hoverNeuron % res, py = hoverNeuron / res;
+    (int upN, double upC, int dnN, double dnC) = StrongestTargets(hoverNeuron);
+    string cellPos = $"left: {Svg.F((gridX + (px + 1) * cell + 6) / Width * 100)}%; top: {Svg.F((gridY + (py + 0.5) * cell) / Height * 100)}%;";
+
+    <div class="neuron-hint" style="@cellPos">
+        <div class="hint-title">input pixel x: @px, y: @py</div>
+        <div>value @input[hoverNeuron].ToString("0.000")</div>
+        <div>up → @(upN >= 0 ? $"neuron {upN} " : "—")@if (upN >= 0) {<span class="pos">+@upC.ToString("0.00")</span>}</div>
+        <div>dn → @(dnN >= 0 ? $"neuron {dnN} " : "—")@if (dnN >= 0) {<span class="neg">@dnC.ToString("0.00")</span>}</div>
+    </div>
+}
+
+@if (hoverLayer > 0 && hoverLayer < layers.Count && hoverNeuron < layers[hoverLayer].Count)
+{
+    LayerState h = layers[hoverLayer];
+    (double up, double down) = Contributions.Pushes(layers[hoverLayer - 1], h, hoverNeuron);
+    double hx = ColumnX(hoverLayer), hy = NeuronY(hoverLayer, hoverNeuron);
+    double gap = Radius(hoverLayer) + 8;             // viewBox units between neuron and hint
+    string top = $"top: {Svg.F(hy / Height * 100)}%;";
+    string pos = hx > Width * 0.7                    // near the right edge: show the hint on the left
+        ? $"right: {Svg.F((Width - hx + gap) / Width * 100)}%; {top}"
+        : $"left: {Svg.F((hx + gap) / Width * 100)}%; {top}";
+
+    <div class="neuron-hint" style="@pos">
+        <div class="hint-title">@NeuronName(hoverLayer, hoverNeuron)</div>
+        <div>net input z = Σ w·a = @h.NetInputs[hoverNeuron].ToString("0.00")</div>
+        <div>sigmoid → @h.Activations[hoverNeuron].ToString("0.000")</div>
+        <div>pushes: up <span class="pos">+@up.ToString("0.00")</span>, dn <span class="neg">@down.ToString("0.00")</span></div>
+    </div>
+}
+</div>
+
+@code {
+    private const double MinWidth = 1000;    // viewBox width when the panel is narrow
+    private const double TopGapRem = 0.75;   // free space above the panel border when scrolled to the bottom
+    private const double CaptionGapPx = 24;  // between the LUT sliders and the input caption
+    private const double Height = 620;
+    private const double Top = 34;       // room for captions
+    private const double Bottom = 12;
+    private const double Left = 10;
+
+    [Parameter] public IReadOnlyList<LayerState> Layers { get; set; } = Array.Empty<LayerState>();
+    [Parameter] public IReadOnlyList<string> Labels { get; set; } = Array.Empty<string>();
+    [Parameter] public double ValueMin { get; set; }
+    [Parameter] public double ValueMax { get; set; } = 1;
+    [Parameter] public int Winner { get; set; } = -1;
+
+    /// <summary>How many incoming lines to draw per neuron.</summary>
+    [Parameter] public int TopK { get; set; } = 5;
+
+    /// <summary>
+    /// Line LUT, both in 0..1 of the strongest line in the layer: lines weaker than
+    /// <see cref="LutLow"/> are hidden, lines at or above <see cref="LutHigh"/> are drawn
+    /// at full strength, and the range between is stretched to full visibility.
+    /// </summary>
+    [Parameter] public double LutLow { get; set; }
+    [Parameter] public double LutHigh { get; set; } = 1;
+
+    /// <summary>Selected neuron (layer index into <see cref="Layers"/>), or −1.</summary>
+    [Parameter] public int SelectedLayer { get; set; } = -1;
+    [Parameter] public int SelectedNeuron { get; set; } = -1;
+    [Parameter] public EventCallback<(int Layer, int Neuron)> OnSelect { get; set; }
+
+    private ElementReference root;
+    private IJSObjectReference module, observer;
+    private DotNetObjectReference<NetworkView> self;
+
+    // measured by js/layout.js; 0 until the first report
+    private double widthPx, heightPx, reservedPx;
+
+    /// <summary>
+    /// viewBox width. The height is fixed (620); the width follows the panel's proportions,
+    /// so the picture fills the full width and exactly the window height.
+    /// </summary>
+    private double Width
+    {
+        get
+        {
+            if (widthPx <= 0 || heightPx <= 0) return MinWidth;
+            return Math.Max(MinWidth, widthPx / heightPx * Height);
+        }
+    }
+
+    /// <summary>Pixels per viewBox unit.</summary>
+    private double Scale => widthPx > 0 ? widthPx / Width : 1;
+
+    /// <summary>The input caption starts right after the LUT sliders when they share its row.</summary>
+    private double InputCaptionX =>
+        reservedPx > 0
+            ? Math.Max(gridX, (reservedPx + CaptionGapPx) / Scale)
+            : gridX + gridSide / 2;
+
+    private IReadOnlyList<LayerState> layers = Array.Empty<LayerState>();
+    private double[] input = Array.Empty<double>();
+    private int res = 1;
+    private int hoverLayer = -1, hoverNeuron = -1;
+    private double gridSide, gridX, gridY, cell;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(layers, Layers)) hoverLayer = hoverNeuron = -1;   // another model
+        layers = Layers;
+        if (layers.Count == 0) return;
+
+        input = layers[0].Activations;
+        res = (int)Math.Round(Math.Sqrt(input.Length));
+
+        gridSide = 300;
+        gridX = Left;
+        gridY = Top + (Height - Top - Bottom - gridSide) / 2;
+        cell = gridSide / res;
+    }
+
+    /// <summary>Relative line strength 0..1 → visibility 0..1, or −1 to hide the line.</summary>
+    private double Lut(double t)
+    {
+        if (t < LutLow) return -1;
+        double span = LutHigh - LutLow;
+        return span <= 0 ? 1 : Math.Clamp((t - LutLow) / span, 0, 1);
+    }
+
+    private double Ink(double v) => Math.Clamp((v - ValueMin) / (ValueMax - ValueMin), 0, 1);
+
+    private double ColumnX(int l)
+    {
+        double first = gridX + gridSide + 150;
+        double last = Width - 70;                  // room for output labels
+        int columns = layers.Count - 1;
+        return columns <= 1 ? last : first + (last - first) * (l - 1) / (columns - 1);
+    }
+
+    private double Spacing(int l) => Math.Min(44, (Height - Top - Bottom) / layers[l].Count);
+
+    private double Radius(int l) => Math.Min(14, Spacing(l) * 0.42);
+
+    private double NeuronY(int l, int j)
+    {
+        double s = Spacing(l);
+        double middle = Top + (Height - Top - Bottom) / 2;
+        return middle + (j - (layers[l].Count - 1) / 2.0) * s;
+    }
+
+    private (double X, double Y) SourcePoint(int l, int i) =>
+        l == 0
+            ? (gridX + (i % res + 0.5) * cell, gridY + (i / res + 0.5) * cell)
+            : (ColumnX(l), NeuronY(l, i));
+
+    private string NeuronName(int l, int j) =>
+        l == layers.Count - 1 && j < Labels.Count
+            ? $"output \"{Labels[j]}\""
+            : $"hidden layer {l}, neuron {j}";
+
+    /// <summary>
+    /// The first-hidden-layer neurons that input pixel <paramref name="pixel"/> pushes hardest
+    /// up and down right now (weight × pixel value); −1 when there is none.
+    /// </summary>
+    private (int Up, double UpValue, int Down, double DownValue) StrongestTargets(int pixel)
+    {
+        LayerState next = layers[1];
+        int inputs = next.View.InputCount;
+        double a = input[pixel];
+        int up = -1, down = -1;
+        double upValue = 0, downValue = 0;
+
+        for (int j = 0; j < next.Count; j++)
+        {
+            double c = next.Weights[j * inputs + pixel] * a;
+            if (c > upValue) { upValue = c; up = j; }
+            if (c < downValue) { downValue = c; down = j; }
+        }
+
+        return (up, upValue, down, downValue);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        self = DotNetObjectReference.Create(this);
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/layout.js");
+        observer = await module.InvokeAsync<IJSObjectReference>("observe", root, self, nameof(OnLayout), TopGapRem);
+    }
+
+    [JSInvokable]
+    public void OnLayout(double width, double height, double reserved)
+    {
+        widthPx = width;
+        heightPx = height;
+        reservedPx = reserved;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (observer != null)
+            {
+                await observer.InvokeVoidAsync("dispose");
+                await observer.DisposeAsync();
+            }
+            if (module != null)
+                await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // page is going away
+        }
+
+        self?.Dispose();
+    }
+
+    private void Hover(int layer, int neuron)
+    {
+        hoverLayer = layer;
+        hoverNeuron = neuron;
+    }
+}

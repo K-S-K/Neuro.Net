@@ -1,0 +1,267 @@
+﻿@page "/"
+@using NN.Data
+@using NN.Model
+@using NN.Viewer.Components
+@using NN.Viewer.Services
+
+<PageTitle>Neuro.Net viewer</PageTitle>
+
+<header class="toolbar">
+    <h1>Neuro.Net</h1>
+
+    <label>
+        Model
+        <select value="@selectedName" @onchange="OnModelSelected">
+            @foreach (string name in ModelLibrary.Names)
+            {
+                <option value="@name">@name</option>
+            }
+            @if (loadedFileName != null)
+            {
+                <option value="@FileOption">@loadedFileName (file)</option>
+            }
+        </select>
+    </label>
+
+    <label class="file-button">
+        Load file…
+        <InputFile OnChange="OnFileChosen" accept=".json" />
+    </label>
+
+    @if (recognizer.Model != null)
+    {
+        <span class="model-info">
+            @Topology(recognizer.Model)
+            @if (recognizer.Model.Training?.TestAccuracy is double acc)
+            {
+                <text> · test accuracy @((acc * 100).ToString("0.00"))%</text>
+            }
+        </span>
+    }
+</header>
+
+@if (error != null)
+{
+    <div class="error">@error</div>
+}
+
+<main class="workspace">
+    <section class="panel draw-panel">
+        <h2>Draw a digit</h2>
+        <DrawingCanvas @ref="drawing" OnStrokes="OnStrokes" />
+        <div class="controls">
+            <button @onclick="Clear">Clear</button>
+            <label title="Skip MNIST-style scaling and centring: the whole canvas is simply shrunk to the input grid.">
+                <input type="checkbox" checked="@recognizer.Raw" @onchange="OnRawChanged" />
+                raw (no normalization)
+            </label>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>What the network sees <small>@recognizer.Resolution×@recognizer.Resolution</small></h2>
+        @if (recognizer.Model != null)
+        {
+            <InputGrid Values="recognizer.Input" Resolution="recognizer.Resolution"
+                       ValueMin="recognizer.Model.Input.ValueMin" ValueMax="recognizer.Model.Input.ValueMax" />
+        }
+        <p class="timing">
+            preprocessing @recognizer.PreprocessMs.ToString("0.0") ms ·
+            forward pass @recognizer.ForwardMs.ToString("0.0") ms
+        </p>
+    </section>
+
+    <div class="side-column">
+        <section class="panel answer-panel">
+            <h2>Answer</h2>
+            @if (recognizer.Model != null)
+            {
+                <div class="answer">@AnswerText()</div>
+                <OutputBars Labels="recognizer.Model.Labels" Values="recognizer.Outputs"
+                            Winner="recognizer.Winner" Active="true" />
+            }
+        </section>
+
+        @if (recognizer.Model != null)
+        {
+            <section class="panel inspector-panel">
+                <h2>Neuron</h2>
+                @if (selectedLayer > 0)
+                {
+                    <NeuronInspector Layers="recognizer.Layers" Labels="recognizer.Model.Labels"
+                                     Layer="selectedLayer" Neuron="selectedNeuron" />
+                }
+                else
+                {
+                    <p class="hint">Click a neuron in the network below to see its weights and what it adds up.</p>
+                }
+            </section>
+        }
+    </div>
+</main>
+
+@if (recognizer.Model != null)
+{
+    <section class="network-row">
+        <div class="panel network-panel">
+            <h2>
+                The network
+                <small>line = weight × activation of its source · strongest per neuron</small>
+            </h2>
+            <div class="network-body">
+                <div class="network-controls">
+                    <label>
+                        lines per neuron
+                        <input type="range" min="0" max="20" @bind="topK" @bind:event="oninput" />
+                        <span class="num">@topK</span>
+                    </label>
+                    <span class="legend">
+                        <span><span class="swatch pos"></span>pushes up</span>
+                        <span><span class="swatch neg"></span>pushes down</span>
+                        <span><span class="swatch ring"></span>saturated</span>
+                    </span>
+                </div>
+                <div class="lut" title="Lines weaker than 'low' are hidden; lines at or above 'high' are drawn at full strength. Strength is relative to the strongest line in the layer.">
+                    <label>
+                        low
+                        <input type="range" min="0" max="99" @bind="LutLow" @bind:event="oninput" />
+                        <span class="num">@lutLow%</span>
+                    </label>
+                    <label>
+                        high
+                        <input type="range" min="1" max="100" @bind="LutHigh" @bind:event="oninput" />
+                        <span class="num">@lutHigh%</span>
+                    </label>
+                </div>
+                <div class="network-area">
+                    <NetworkView Layers="recognizer.Layers" Labels="recognizer.Model.Labels"
+                                 ValueMin="recognizer.Model.Input.ValueMin" ValueMax="recognizer.Model.Input.ValueMax"
+                                 Winner="recognizer.Winner" TopK="topK"
+                                 LutLow="lutLow / 100.0" LutHigh="lutHigh / 100.0"
+                                 SelectedLayer="selectedLayer" SelectedNeuron="selectedNeuron" OnSelect="OnNeuronSelected" />
+                </div>
+            </div>
+        </div>
+    </section>
+}
+
+@code {
+    private const string FileOption = "__file__";
+
+    private readonly Recognizer recognizer = new Recognizer();
+    private DrawingCanvas drawing;
+    private string selectedName;
+    private string loadedFileName;
+    private NetworkModel loadedFileModel;
+    private string error;
+    private int topK = 5;
+    private int lutLow = 0;
+    private int lutHigh = 100;
+
+    /// <summary>LUT sliders: moving one past the other pushes the other along, so low &lt; high always.</summary>
+    private int LutLow
+    {
+        get => lutLow;
+        set { lutLow = Math.Clamp(value, 0, 99); if (lutHigh <= lutLow) lutHigh = lutLow + 1; }
+    }
+
+    private int LutHigh
+    {
+        get => lutHigh;
+        set { lutHigh = Math.Clamp(value, 1, 100); if (lutLow >= lutHigh) lutLow = lutHigh - 1; }
+    }
+    private int selectedLayer = -1;
+    private int selectedNeuron = -1;
+
+    protected override void OnInitialized()
+    {
+        if (ModelLibrary.Names.Count > 0)
+            Select(ModelLibrary.Names[0]);
+        else
+            error = "No embedded models found. Train one with NN.Trainer and rebuild the viewer.";
+    }
+
+    private void OnModelSelected(ChangeEventArgs e)
+    {
+        string name = e.Value?.ToString();
+        if (name == FileOption)
+        {
+            selectedName = FileOption;
+            Apply(() => recognizer.SetModel(loadedFileModel));
+        }
+        else
+        {
+            Select(name);
+        }
+    }
+
+    private void Select(string name)
+    {
+        selectedName = name;
+        Apply(() => recognizer.SetModel(ModelLibrary.Load(name)));
+    }
+
+    private async Task OnFileChosen(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            using Stream s = e.File.OpenReadStream(maxAllowedSize: 32 * 1024 * 1024);
+            using StreamReader reader = new StreamReader(s);
+            NetworkModel model = ModelJson.Deserialize(await reader.ReadToEndAsync());
+
+            recognizer.SetModel(model);
+            ClearSelection();
+            loadedFileModel = model;
+            loadedFileName = e.File.Name;
+            selectedName = FileOption;
+            error = null;
+        }
+        catch (Exception ex) when (ex is ModelFormatException or NotSupportedException or IOException)
+        {
+            error = $"Cannot load {e.File.Name}: {ex.Message}";
+        }
+    }
+
+    private void Apply(Action action)
+    {
+        try
+        {
+            action();
+            ClearSelection();
+            error = null;
+        }
+        catch (Exception ex) when (ex is ModelFormatException or NotSupportedException or ArgumentException)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private void OnNeuronSelected((int Layer, int Neuron) n)
+    {
+        bool same = n.Layer == selectedLayer && n.Neuron == selectedNeuron;
+        selectedLayer = same ? -1 : n.Layer;
+        selectedNeuron = same ? -1 : n.Neuron;
+    }
+
+    private void ClearSelection() => selectedLayer = selectedNeuron = -1;
+
+    private void OnStrokes(IReadOnlyList<IReadOnlyList<StrokePoint>> strokes) => recognizer.SetStrokes(strokes);
+
+    private void OnRawChanged(ChangeEventArgs e) => recognizer.SetRaw(e.Value is true);
+
+    private async Task Clear() => await drawing.Clear();
+
+    private string AnswerText()
+    {
+        string label = recognizer.Model.Labels[recognizer.Winner];
+        string confidence = recognizer.Outputs[recognizer.Winner].ToString("0.00");
+
+        if (label == "none")
+            return recognizer.HasInk ? $"Not a digit ({confidence})" : $"Empty — \"none\" ({confidence})";
+
+        return $"{label}  ({confidence})";
+    }
+
+    private static string Topology(NetworkModel m) =>
+        string.Join("-", new[] { m.Input.Width * m.Input.Height }.Concat(m.Layers.Select(l => l.Outputs)));
+}

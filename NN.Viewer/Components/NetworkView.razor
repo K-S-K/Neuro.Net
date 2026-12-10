@@ -79,15 +79,10 @@
     string cellPos = $"left: {Svg.F((gridX + (px + 1) * cell + 6) / Width * 100)}%; top: {Svg.F((gridY + (py + 0.5) * cell) / Height * 100)}%;";
 
     <div class="neuron-hint" style="@cellPos">
-        <div class="hint-title">input pixel x @px, y @py</div>
+        <div class="hint-title">input pixel x: @px, y: @py</div>
         <div>value @input[hoverNeuron].ToString("0.000")</div>
-        <div>
-            strongest:
-            @if (upN >= 0) { <span>up → neuron @upN <span class="pos">+@upC.ToString("0.00")</span></span> }
-            @if (upN >= 0 && dnN >= 0) { <span>, </span> }
-            @if (dnN >= 0) { <span>dn → neuron @dnN <span class="neg">@dnC.ToString("0.00")</span></span> }
-            @if (upN < 0 && dnN < 0) { <span>none</span> }
-        </div>
+        <div>up → @(upN >= 0 ? $"neuron {upN} " : "—")@if (upN >= 0) {<span class="pos">+@upC.ToString("0.00")</span>}</div>
+        <div>dn → @(dnN >= 0 ? $"neuron {dnN} " : "—")@if (dnN >= 0) {<span class="neg">@dnC.ToString("0.00")</span>}</div>
     </div>
 }
 

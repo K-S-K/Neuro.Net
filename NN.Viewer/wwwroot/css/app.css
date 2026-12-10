@@ -332,6 +332,10 @@ button,
 
 .network-view {
     position: relative;
+    /* Fit the whole picture in the window: its height (width × 620/1000, the viewBox ratio)
+       must not exceed the window height minus the panel header and controls. */
+    max-width: calc((100vh - 7rem) * 1000 / 620);
+    margin: 0 auto;
 }
 
 .network-view svg {

@@ -46,4 +46,23 @@ public static class Contributions
 
         return result;
     }
+
+    /// <summary>
+    /// Sums of the positive and negative incoming contributions of one neuron;
+    /// Up + Down = its net input z.
+    /// </summary>
+    public static (double Up, double Down) Pushes(LayerState source, LayerState layer, int neuron)
+    {
+        ReadOnlySpan<double> w = layer.IncomingWeights(neuron);
+        double[] a = source.Activations;
+        double up = 0, down = 0;
+
+        for (int i = 0; i < w.Length; i++)
+        {
+            double c = w[i] * a[i];
+            if (c >= 0) up += c; else down += c;
+        }
+
+        return (up, down);
+    }
 }

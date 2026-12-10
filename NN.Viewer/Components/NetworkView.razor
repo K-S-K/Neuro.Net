@@ -2,7 +2,8 @@
 @* The whole network: the input as a pixel grid, then one column of neurons per layer.
    Lines show the strongest contributions (weight × source activation) into each neuron. *@
 
-<svg class="network-view" viewBox="0 0 @Width @Height">
+<div class="network-view">
+<svg viewBox="0 0 @Width @Height">
     @* layer captions *@
     <text class="caption" x="@Svg.F(gridX + gridSide / 2)" y="16" text-anchor="middle">input @res×@res</text>
     @for (int l = 1; l < layers.Count; l++)
@@ -57,9 +58,8 @@
                          + (l == SelectedLayer && j == SelectedNeuron ? " selected" : "");
 
             <circle class="@css" cx="@Svg.F(x)" cy="@Svg.F(y)" r="@Svg.F(r)" fill="@Svg.Grey(layer.Activations[j])"
-                    @onclick="() => OnSelect.InvokeAsync((li, nj))">
-                <title>@Tooltip(l, j)</title>
-            </circle>
+                    @onclick="() => OnSelect.InvokeAsync((li, nj))"
+                    @onmouseover="() => Hover(li, nj)" @onmouseout="() => Hover(-1, -1)" />
 
             @if (isOutput && j < Labels.Count)
             {
@@ -69,6 +69,25 @@
         }
     }
 </svg>
+
+@if (hoverLayer > 0 && hoverLayer < layers.Count && hoverNeuron < layers[hoverLayer].Count)
+{
+    LayerState h = layers[hoverLayer];
+    (double up, double down) = Contributions.Pushes(layers[hoverLayer - 1], h, hoverNeuron);
+    double hx = ColumnX(hoverLayer), hy = NeuronY(hoverLayer, hoverNeuron);
+    double gap = Radius(hoverLayer) + 8;             // viewBox units between neuron and hint
+    string top = $"top: {Svg.F(hy / Height * 100)}%;";
+    string pos = hx > Width * 0.7                    // near the right edge: show the hint on the left
+        ? $"right: {Svg.F((Width - hx + gap) / Width * 100)}%; {top}"
+        : $"left: {Svg.F((hx + gap) / Width * 100)}%; {top}";
+
+    <div class="neuron-hint" style="@pos">
+        <div>net input z = Σ w·a = @h.NetInputs[hoverNeuron].ToString("0.00")</div>
+        <div>sigmoid → @h.Activations[hoverNeuron].ToString("0.000")</div>
+        <div>pushes: up <span class="pos">+@up.ToString("0.00")</span>, dn <span class="neg">@down.ToString("0.00")</span></div>
+    </div>
+}
+</div>
 
 @code {
     private const double Width = 1000;
@@ -94,10 +113,12 @@
     private IReadOnlyList<LayerState> layers = Array.Empty<LayerState>();
     private double[] input = Array.Empty<double>();
     private int res = 1;
+    private int hoverLayer = -1, hoverNeuron = -1;
     private double gridSide, gridX, gridY, cell;
 
     protected override void OnParametersSet()
     {
+        if (!ReferenceEquals(layers, Layers)) hoverLayer = hoverNeuron = -1;   // another model
         layers = Layers;
         if (layers.Count == 0) return;
 
@@ -136,11 +157,9 @@
             ? (gridX + (i % res + 0.5) * cell, gridY + (i / res + 0.5) * cell)
             : (ColumnX(l), NeuronY(l, i));
 
-    private string Tooltip(int l, int j)
+    private void Hover(int layer, int neuron)
     {
-        LayerState layer = layers[l];
-        string name = l == layers.Count - 1 && j < Labels.Count ? $"output \"{Labels[j]}\"" : $"hidden layer {l}, neuron {j}";
-        string sat = layer.IsSaturated(j) ? " (saturated)" : "";
-        return $"{name}: activation {layer.Activations[j]:0.000}, net input {layer.NetInputs[j]:0.00}{sat}. Click to inspect.";
+        hoverLayer = layer;
+        hoverNeuron = neuron;
     }
 }

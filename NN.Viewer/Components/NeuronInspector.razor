@@ -70,14 +70,10 @@
         source = Layers[Layer - 1];
         weights = layer.IncomingWeights(Neuron).ToArray();
         contributions = new double[weights.Length];
-        positive = negative = 0;
-
         for (int i = 0; i < weights.Length; i++)
-        {
-            double c = weights[i] * source.Activations[i];
-            contributions[i] = c;
-            if (c >= 0) positive += c; else negative += c;
-        }
+            contributions[i] = weights[i] * source.Activations[i];
+
+        (positive, negative) = Contributions.Pushes(source, layer, Neuron);
 
         weightScale = weights.Max(Math.Abs);
         resolution = (int)Math.Round(Math.Sqrt(weights.Length));

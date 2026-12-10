@@ -284,17 +284,14 @@ button,
 /* ---------- network view and inspector ---------- */
 
 .network-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 380px;
-    gap: 1.25rem;
     padding: 0 1.5rem 1.5rem;
-    align-items: start;
 }
 
-@media (max-width: 1100px) {
-    .network-row {
-        grid-template-columns: minmax(0, 1fr);
-    }
+.side-column {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    min-width: 0;
 }
 
 .network-panel .controls {

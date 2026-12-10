@@ -71,15 +71,33 @@
         </p>
     </section>
 
-    <section class="panel answer-panel">
-        <h2>Answer</h2>
+    <div class="side-column">
+        <section class="panel answer-panel">
+            <h2>Answer</h2>
+            @if (recognizer.Model != null)
+            {
+                <div class="answer">@AnswerText()</div>
+                <OutputBars Labels="recognizer.Model.Labels" Values="recognizer.Outputs"
+                            Winner="recognizer.Winner" Active="true" />
+            }
+        </section>
+
         @if (recognizer.Model != null)
         {
-            <div class="answer">@AnswerText()</div>
-            <OutputBars Labels="recognizer.Model.Labels" Values="recognizer.Outputs"
-                        Winner="recognizer.Winner" Active="true" />
+            <section class="panel inspector-panel">
+                <h2>Neuron</h2>
+                @if (selectedLayer > 0)
+                {
+                    <NeuronInspector Layers="recognizer.Layers" Labels="recognizer.Model.Labels"
+                                     Layer="selectedLayer" Neuron="selectedNeuron" />
+                }
+                else
+                {
+                    <p class="hint">Click a neuron in the network below to see its weights and what it adds up.</p>
+                }
+            </section>
         }
-    </section>
+    </div>
 </main>
 
 @if (recognizer.Model != null)
@@ -106,19 +124,6 @@
                          ValueMin="recognizer.Model.Input.ValueMin" ValueMax="recognizer.Model.Input.ValueMax"
                          Winner="recognizer.Winner" TopK="topK"
                          SelectedLayer="selectedLayer" SelectedNeuron="selectedNeuron" OnSelect="OnNeuronSelected" />
-        </div>
-
-        <div class="panel inspector-panel">
-            <h2>Neuron</h2>
-            @if (selectedLayer > 0)
-            {
-                <NeuronInspector Layers="recognizer.Layers" Labels="recognizer.Model.Labels"
-                                 Layer="selectedLayer" Neuron="selectedNeuron" />
-            }
-            else
-            {
-                <p class="hint">Click a neuron in the network to see its weights and what it adds up.</p>
-            }
         </div>
     </section>
 }

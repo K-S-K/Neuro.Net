@@ -1,0 +1,146 @@
+@using NN.Viewer.Services
+@* The whole network: the input as a pixel grid, then one column of neurons per layer.
+   Lines show the strongest contributions (weight × source activation) into each neuron. *@
+
+<svg class="network-view" viewBox="0 0 @Width @Height">
+    @* layer captions *@
+    <text class="caption" x="@Svg.F(gridX + gridSide / 2)" y="16" text-anchor="middle">input @res×@res</text>
+    @for (int l = 1; l < layers.Count; l++)
+    {
+        <g><text class="caption" x="@Svg.F(ColumnX(l))" y="16" text-anchor="middle">@(l == layers.Count - 1 ? "output" : "hidden") @layers[l].Count</text></g>
+    }
+
+    @* input grid: background plus the cells that carry ink *@
+    <rect x="@Svg.F(gridX)" y="@Svg.F(gridY)" width="@Svg.F(gridSide)" height="@Svg.F(gridSide)" class="grid-frame" />
+    @for (int p = 0; p < input.Length; p++)
+    {
+        double ink = Ink(input[p]);
+        if (ink < 0.02) continue;
+        <rect x="@Svg.F(gridX + (p % res) * cell)" y="@Svg.F(gridY + (p / res) * cell)"
+              width="@Svg.F(cell)" height="@Svg.F(cell)" fill="@Svg.Grey(ink)" />
+    }
+
+    @* contribution lines, layer by layer *@
+    @for (int l = 1; l < layers.Count; l++)
+    {
+        List<Contribution> lines = Contributions.TopK(layers[l - 1], layers[l], TopK);
+        double max = lines.Count == 0 ? 0 : lines.Max(c => Math.Abs(c.Value));
+        if (max <= 0) continue;
+
+        foreach (Contribution c in lines)
+        {
+            double t = Math.Abs(c.Value) / max;
+            bool focus = SelectedLayer < 0 || (SelectedLayer == l && SelectedNeuron == c.Target);
+            (double x1, double y1) = SourcePoint(l - 1, c.Source);
+            <line x1="@Svg.F(x1)" y1="@Svg.F(y1)" x2="@Svg.F(ColumnX(l))" y2="@Svg.F(NeuronY(l, c.Target))"
+                  stroke="@(c.Value >= 0 ? Svg.Positive : Svg.Negative)"
+                  stroke-width="@Svg.F(0.6 + 2.4 * t)"
+                  stroke-opacity="@Svg.F((0.1 + 0.8 * t) * (focus ? 1 : 0.12))" />
+        }
+    }
+
+    @* neurons *@
+    @for (int l = 1; l < layers.Count; l++)
+    {
+        LayerState layer = layers[l];
+        double x = ColumnX(l);
+        double r = Radius(l);
+        bool isOutput = l == layers.Count - 1;
+
+        for (int j = 0; j < layer.Count; j++)
+        {
+            int li = l, nj = j;
+            double y = NeuronY(l, j);
+            string css = "neuron"
+                         + (layer.IsSaturated(j) ? " saturated" : "")
+                         + (isOutput && j == Winner ? " winner" : "")
+                         + (l == SelectedLayer && j == SelectedNeuron ? " selected" : "");
+
+            <circle class="@css" cx="@Svg.F(x)" cy="@Svg.F(y)" r="@Svg.F(r)" fill="@Svg.Grey(layer.Activations[j])"
+                    @onclick="() => OnSelect.InvokeAsync((li, nj))">
+                <title>@Tooltip(l, j)</title>
+            </circle>
+
+            @if (isOutput && j < Labels.Count)
+            {
+                <g><text class="@(j == Winner ? "out-label winner" : "out-label")" x="@Svg.F(x + r + 6)" y="@Svg.F(y)"
+                      dominant-baseline="central" font-size="@Svg.F(Math.Min(15, Spacing(l) * 0.75))">@Labels[j]</text></g>
+            }
+        }
+    }
+</svg>
+
+@code {
+    private const double Width = 1000;
+    private const double Height = 620;
+    private const double Top = 34;       // room for captions
+    private const double Bottom = 12;
+    private const double Left = 10;
+
+    [Parameter] public IReadOnlyList<LayerState> Layers { get; set; } = Array.Empty<LayerState>();
+    [Parameter] public IReadOnlyList<string> Labels { get; set; } = Array.Empty<string>();
+    [Parameter] public double ValueMin { get; set; }
+    [Parameter] public double ValueMax { get; set; } = 1;
+    [Parameter] public int Winner { get; set; } = -1;
+
+    /// <summary>How many incoming lines to draw per neuron.</summary>
+    [Parameter] public int TopK { get; set; } = 5;
+
+    /// <summary>Selected neuron (layer index into <see cref="Layers"/>), or −1.</summary>
+    [Parameter] public int SelectedLayer { get; set; } = -1;
+    [Parameter] public int SelectedNeuron { get; set; } = -1;
+    [Parameter] public EventCallback<(int Layer, int Neuron)> OnSelect { get; set; }
+
+    private IReadOnlyList<LayerState> layers = Array.Empty<LayerState>();
+    private double[] input = Array.Empty<double>();
+    private int res = 1;
+    private double gridSide, gridX, gridY, cell;
+
+    protected override void OnParametersSet()
+    {
+        layers = Layers;
+        if (layers.Count == 0) return;
+
+        input = layers[0].Activations;
+        res = (int)Math.Round(Math.Sqrt(input.Length));
+
+        gridSide = 300;
+        gridX = Left;
+        gridY = Top + (Height - Top - Bottom - gridSide) / 2;
+        cell = gridSide / res;
+    }
+
+    private double Ink(double v) => Math.Clamp((v - ValueMin) / (ValueMax - ValueMin), 0, 1);
+
+    private double ColumnX(int l)
+    {
+        double first = gridX + gridSide + 150;
+        double last = Width - 70;                  // room for output labels
+        int columns = layers.Count - 1;
+        return columns <= 1 ? last : first + (last - first) * (l - 1) / (columns - 1);
+    }
+
+    private double Spacing(int l) => Math.Min(44, (Height - Top - Bottom) / layers[l].Count);
+
+    private double Radius(int l) => Math.Min(14, Spacing(l) * 0.42);
+
+    private double NeuronY(int l, int j)
+    {
+        double s = Spacing(l);
+        double middle = Top + (Height - Top - Bottom) / 2;
+        return middle + (j - (layers[l].Count - 1) / 2.0) * s;
+    }
+
+    private (double X, double Y) SourcePoint(int l, int i) =>
+        l == 0
+            ? (gridX + (i % res + 0.5) * cell, gridY + (i / res + 0.5) * cell)
+            : (ColumnX(l), NeuronY(l, i));
+
+    private string Tooltip(int l, int j)
+    {
+        LayerState layer = layers[l];
+        string name = l == layers.Count - 1 && j < Labels.Count ? $"output \"{Labels[j]}\"" : $"hidden layer {l}, neuron {j}";
+        string sat = layer.IsSaturated(j) ? " (saturated)" : "";
+        return $"{name}: activation {layer.Activations[j]:0.000}, net input {layer.NetInputs[j]:0.00}{sat}. Click to inspect.";
+    }
+}

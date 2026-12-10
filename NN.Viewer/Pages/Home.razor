@@ -82,6 +82,47 @@
     </section>
 </main>
 
+@if (recognizer.Model != null)
+{
+    <section class="network-row">
+        <div class="panel network-panel">
+            <h2>
+                The network
+                <small>line = weight × activation of its source · strongest per neuron</small>
+            </h2>
+            <div class="controls">
+                <label>
+                    lines per neuron
+                    <input type="range" min="0" max="20" @bind="topK" @bind:event="oninput" />
+                    <span class="num">@topK</span>
+                </label>
+                <span class="legend">
+                    <span class="swatch pos"></span>pushes up
+                    <span class="swatch neg"></span>pushes down
+                    <span class="swatch ring"></span>saturated
+                </span>
+            </div>
+            <NetworkView Layers="recognizer.Layers" Labels="recognizer.Model.Labels"
+                         ValueMin="recognizer.Model.Input.ValueMin" ValueMax="recognizer.Model.Input.ValueMax"
+                         Winner="recognizer.Winner" TopK="topK"
+                         SelectedLayer="selectedLayer" SelectedNeuron="selectedNeuron" OnSelect="OnNeuronSelected" />
+        </div>
+
+        <div class="panel inspector-panel">
+            <h2>Neuron</h2>
+            @if (selectedLayer > 0)
+            {
+                <NeuronInspector Layers="recognizer.Layers" Labels="recognizer.Model.Labels"
+                                 Layer="selectedLayer" Neuron="selectedNeuron" />
+            }
+            else
+            {
+                <p class="hint">Click a neuron in the network to see its weights and what it adds up.</p>
+            }
+        </div>
+    </section>
+}
+
 @code {
     private const string FileOption = "__file__";
 
@@ -91,6 +132,9 @@
     private string loadedFileName;
     private NetworkModel loadedFileModel;
     private string error;
+    private int topK = 5;
+    private int selectedLayer = -1;
+    private int selectedNeuron = -1;
 
     protected override void OnInitialized()
     {
@@ -129,6 +173,7 @@
             NetworkModel model = ModelJson.Deserialize(await reader.ReadToEndAsync());
 
             recognizer.SetModel(model);
+            ClearSelection();
             loadedFileModel = model;
             loadedFileName = e.File.Name;
             selectedName = FileOption;
@@ -145,6 +190,7 @@
         try
         {
             action();
+            ClearSelection();
             error = null;
         }
         catch (Exception ex) when (ex is ModelFormatException or NotSupportedException or ArgumentException)
@@ -152,6 +198,15 @@
             error = ex.Message;
         }
     }
+
+    private void OnNeuronSelected((int Layer, int Neuron) n)
+    {
+        bool same = n.Layer == selectedLayer && n.Neuron == selectedNeuron;
+        selectedLayer = same ? -1 : n.Layer;
+        selectedNeuron = same ? -1 : n.Neuron;
+    }
+
+    private void ClearSelection() => selectedLayer = selectedNeuron = -1;
 
     private void OnStrokes(IReadOnlyList<IReadOnlyList<StrokePoint>> strokes) => recognizer.SetStrokes(strokes);
 

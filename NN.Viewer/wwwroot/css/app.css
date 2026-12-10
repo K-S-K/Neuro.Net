@@ -280,3 +280,177 @@ button,
     font-weight: 700;
     color: var(--accent);
 }
+
+/* ---------- network view and inspector ---------- */
+
+.network-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 1.25rem;
+    padding: 0 1.5rem 1.5rem;
+    align-items: start;
+}
+
+@media (max-width: 1100px) {
+    .network-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.network-panel .controls {
+    margin: 0 0 0.5rem;
+    flex-wrap: wrap;
+}
+
+.network-panel .controls label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.num {
+    min-width: 1.5em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+}
+
+.legend {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+}
+
+.swatch {
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 50%;
+    margin-left: 0.6rem;
+}
+
+.swatch.pos { background: rgb(10, 125, 85); }
+.swatch.neg { background: rgb(214, 51, 132); }
+.swatch.ring { border: 2px solid #f59e0b; box-sizing: border-box; }
+
+.network-view {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.network-view .caption {
+    font-size: 13px;
+    fill: var(--muted);
+}
+
+.network-view .grid-frame {
+    fill: #fff;
+    stroke: var(--line);
+}
+
+.network-view .neuron {
+    stroke: #a1a1a6;
+    stroke-width: 1;
+    cursor: pointer;
+}
+
+.network-view .neuron.saturated {
+    stroke: #f59e0b;
+    stroke-width: 2;
+}
+
+.network-view .neuron.winner {
+    stroke: var(--accent);
+    stroke-width: 3;
+}
+
+.network-view .neuron.selected {
+    stroke: #2563eb;
+    stroke-width: 3.5;
+}
+
+.network-view .out-label {
+    fill: var(--muted);
+}
+
+.network-view .out-label.winner {
+    fill: var(--accent);
+    font-weight: 700;
+}
+
+.hint {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.inspector h3 {
+    font-size: 1rem;
+    margin: 0 0 0.5rem;
+}
+
+.formula {
+    margin: 0.25rem 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.formula.muted {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.pos { color: rgb(10, 125, 85); }
+.neg { color: rgb(214, 51, 132); }
+
+.tag {
+    font-size: 0.75rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 4px;
+    margin-left: 0.3rem;
+}
+
+.tag.saturated {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.heatmaps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.heatmap {
+    margin: 0;
+}
+
+.heatmap svg {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+
+.heatmap figcaption {
+    font-size: 0.8rem;
+    margin-top: 0.3rem;
+}
+
+.heatmap figcaption small {
+    color: var(--muted);
+}
+
+.inspector .bars {
+    display: block;
+    width: 100%;
+    height: 160px;
+    margin-top: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+
+.inspector .bars .axis {
+    stroke: var(--line);
+}

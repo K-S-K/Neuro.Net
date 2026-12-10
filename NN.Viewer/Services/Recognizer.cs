@@ -17,6 +17,7 @@ public sealed class Recognizer
     private IReadOnlyList<IReadOnlyList<StrokePoint>> strokes = Array.Empty<IReadOnlyList<StrokePoint>>();
     private Preprocessor preprocessor;
     private ILayerView outputLayer;
+    private LayerState[] layers = Array.Empty<LayerState>();
 
     public NetworkModel Model { get; private set; }
     public NeuroNetwork Network { get; private set; }
@@ -34,6 +35,12 @@ public sealed class Recognizer
     public double[] Outputs { get; private set; } = Array.Empty<double>();
 
     public int Winner { get; private set; } = -1;
+
+    /// <summary>
+    /// Every layer with its weights and the values of the last forward pass;
+    /// index 0 is the input layer. Buffers are reused between passes.
+    /// </summary>
+    public IReadOnlyList<LayerState> Layers => layers;
 
     public bool HasInk { get; private set; }
 
@@ -57,6 +64,7 @@ public sealed class Recognizer
         outputLayer = network.Layers[network.Layers.Count - 1];
         Input = new double[preprocessor.InputSize];
         Outputs = new double[outputLayer.OutputCount];
+        layers = network.Layers.Select(l => new LayerState(l)).ToArray();
 
         Recompute();
     }
@@ -87,6 +95,9 @@ public sealed class Recognizer
         Network.ProcessData(Input);
         outputLayer.CopyActivationsTo(Outputs);
         ForwardMs = sw.Elapsed.TotalMilliseconds;
+
+        foreach (LayerState layer in layers)
+            layer.Refresh();
 
         Winner = 0;
         for (int i = 1; i < Outputs.Length; i++)

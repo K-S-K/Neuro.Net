@@ -1,0 +1,101 @@
+@using NN.Viewer.Services
+@* What one neuron computes: z = Σ wᵢ·aᵢ over the previous layer, then activation = sigmoid(z). *@
+
+<div class="inspector">
+    <h3>@Title()</h3>
+
+    <p class="formula">
+        net input z = Σ w·a = <b>@layer.NetInputs[Neuron].ToString("0.00")</b>
+        → sigmoid → <b>@layer.Activations[Neuron].ToString("0.000")</b>
+        @if (layer.IsSaturated(Neuron))
+        {
+            <span class="tag saturated">saturated</span>
+        }
+    </p>
+    <p class="formula muted">
+        pushes up <span class="pos">+@positive.ToString("0.00")</span>,
+        pushes down <span class="neg">@negative.ToString("0.00")</span>
+    </p>
+
+    @if (Layer == 1)
+    {
+        <div class="heatmaps">
+            <HeatMap Values="weights" Resolution="resolution" Caption="weights: what it looks for" />
+            <HeatMap Values="contributions" Resolution="resolution" Caption="weight × current input" />
+        </div>
+        <p class="hint">
+            Green pixels push this neuron up when they carry ink, pink ones push it down.
+            The right map is the left one masked by your drawing: its sum is z.
+        </p>
+    }
+    else
+    {
+        <svg class="bars" viewBox="0 0 @BarsWidth 200" preserveAspectRatio="none">
+            <line x1="0" y1="100" x2="@BarsWidth" y2="100" class="axis" />
+            @for (int i = 0; i < weights.Length; i++)
+            {
+                double bw = (double)BarsWidth / weights.Length;
+                <rect x="@Svg.F(i * bw + bw * 0.1)" width="@Svg.F(bw * 0.8)" @attributes="Bar(weights[i], weightScale)"
+                      fill="@(weights[i] >= 0 ? Svg.Positive : Svg.Negative)" fill-opacity="0.25" />
+                <rect x="@Svg.F(i * bw + bw * 0.3)" width="@Svg.F(bw * 0.4)" @attributes="Bar(contributions[i], weightScale)"
+                      fill="@(contributions[i] >= 0 ? Svg.Positive : Svg.Negative)">
+                    <title>from neuron @i: weight @weights[i].ToString("0.00") × activation @source.Activations[i].ToString("0.00") = @contributions[i].ToString("0.00")</title>
+                </rect>
+            }
+        </svg>
+        <p class="hint">
+            One column per neuron of layer @(Layer - 1): the pale bar is the weight,
+            the solid bar is weight × that neuron's activation (its contribution to z).
+        </p>
+    }
+</div>
+
+@code {
+    private const int BarsWidth = 400;
+
+    [Parameter] public IReadOnlyList<LayerState> Layers { get; set; }
+    [Parameter] public IReadOnlyList<string> Labels { get; set; } = Array.Empty<string>();
+    [Parameter] public int Layer { get; set; }
+    [Parameter] public int Neuron { get; set; }
+
+    private LayerState layer, source;
+    private double[] weights = Array.Empty<double>();
+    private double[] contributions = Array.Empty<double>();
+    private double positive, negative, weightScale;
+    private int resolution;
+
+    protected override void OnParametersSet()
+    {
+        layer = Layers[Layer];
+        source = Layers[Layer - 1];
+        weights = layer.IncomingWeights(Neuron).ToArray();
+        contributions = new double[weights.Length];
+        positive = negative = 0;
+
+        for (int i = 0; i < weights.Length; i++)
+        {
+            double c = weights[i] * source.Activations[i];
+            contributions[i] = c;
+            if (c >= 0) positive += c; else negative += c;
+        }
+
+        weightScale = weights.Max(Math.Abs);
+        resolution = (int)Math.Round(Math.Sqrt(weights.Length));
+    }
+
+    private string Title() =>
+        Layer == Layers.Count - 1 && Neuron < Labels.Count
+            ? $"Output neuron \"{Labels[Neuron]}\""
+            : $"Hidden layer {Layer}, neuron {Neuron}";
+
+    /// <summary>y and height of a bar growing up (positive) or down (negative) from the middle line.</summary>
+    private static Dictionary<string, object> Bar(double v, double scale)
+    {
+        double h = scale > 0 ? Math.Min(1, Math.Abs(v) / scale) * 96 : 0;
+        return new Dictionary<string, object>
+        {
+            ["y"] = Svg.F(v >= 0 ? 100 - h : 100),
+            ["height"] = Svg.F(h),
+        };
+    }
+}

@@ -1,0 +1,25 @@
+@using NN.Viewer.Services
+@* A square grid of signed values: green positive, pink negative, white zero.
+   The colour scale is symmetric around zero: ±Scale maps to full colour. *@
+
+<figure class="heatmap">
+    <svg viewBox="0 0 @Resolution @Resolution" shape-rendering="crispEdges">
+        @for (int p = 0; p < Values.Length; p++)
+        {
+            <rect x="@(p % Resolution)" y="@(p / Resolution)" width="1" height="1"
+                  fill="@Svg.Diverging(scale > 0 ? Values[p] / scale : 0)" />
+        }
+    </svg>
+    <figcaption>@Caption <small>±@scale.ToString("0.###")</small></figcaption>
+</figure>
+
+@code {
+    [Parameter] public double[] Values { get; set; } = Array.Empty<double>();
+    [Parameter] public int Resolution { get; set; } = 1;
+    [Parameter] public string Caption { get; set; }
+
+    private double scale;
+
+    protected override void OnParametersSet() =>
+        scale = Values.Length == 0 ? 0 : Values.Max(Math.Abs);
+}

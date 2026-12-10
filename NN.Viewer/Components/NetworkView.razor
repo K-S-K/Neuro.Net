@@ -21,6 +21,8 @@
               width="@Svg.F(cell)" height="@Svg.F(cell)" fill="@Svg.Grey(ink)" />
     }
 
+    <GridHoverTargets Resolution="res" X="gridX" Y="gridY" Cell="cell" OnHover="p => Hover(p >= 0 ? 0 : -1, p)" />
+
     @* contribution lines, layer by layer *@
     @for (int l = 1; l < layers.Count; l++)
     {
@@ -69,6 +71,25 @@
         }
     }
 </svg>
+
+@if (hoverLayer == 0 && hoverNeuron >= 0 && hoverNeuron < input.Length && layers.Count > 1)
+{
+    int px = hoverNeuron % res, py = hoverNeuron / res;
+    (int upN, double upC, int dnN, double dnC) = StrongestTargets(hoverNeuron);
+    string cellPos = $"left: {Svg.F((gridX + (px + 1) * cell + 6) / Width * 100)}%; top: {Svg.F((gridY + (py + 0.5) * cell) / Height * 100)}%;";
+
+    <div class="neuron-hint" style="@cellPos">
+        <div class="hint-title">input pixel x @px, y @py</div>
+        <div>value @input[hoverNeuron].ToString("0.000")</div>
+        <div>
+            strongest:
+            @if (upN >= 0) { <span>up → neuron @upN <span class="pos">+@upC.ToString("0.00")</span></span> }
+            @if (upN >= 0 && dnN >= 0) { <span>, </span> }
+            @if (dnN >= 0) { <span>dn → neuron @dnN <span class="neg">@dnC.ToString("0.00")</span></span> }
+            @if (upN < 0 && dnN < 0) { <span>none</span> }
+        </div>
+    </div>
+}
 
 @if (hoverLayer > 0 && hoverLayer < layers.Count && hoverNeuron < layers[hoverLayer].Count)
 {
@@ -162,6 +183,28 @@
         l == layers.Count - 1 && j < Labels.Count
             ? $"output \"{Labels[j]}\""
             : $"hidden layer {l}, neuron {j}";
+
+    /// <summary>
+    /// The first-hidden-layer neurons that input pixel <paramref name="pixel"/> pushes hardest
+    /// up and down right now (weight × pixel value); −1 when there is none.
+    /// </summary>
+    private (int Up, double UpValue, int Down, double DownValue) StrongestTargets(int pixel)
+    {
+        LayerState next = layers[1];
+        int inputs = next.View.InputCount;
+        double a = input[pixel];
+        int up = -1, down = -1;
+        double upValue = 0, downValue = 0;
+
+        for (int j = 0; j < next.Count; j++)
+        {
+            double c = next.Weights[j * inputs + pixel] * a;
+            if (c > upValue) { upValue = c; up = j; }
+            if (c < downValue) { downValue = c; down = j; }
+        }
+
+        return (up, upValue, down, downValue);
+    }
 
     private void Hover(int layer, int neuron)
     {

@@ -366,6 +366,19 @@ button,
     fill: var(--muted);
 }
 
+.network-view line {
+    pointer-events: none;            /* lines never block hovering over cells */
+}
+
+.network-view .cell-target {
+    fill: transparent;
+}
+
+.network-view .cell-target:hover {
+    stroke: #2563eb;
+    stroke-width: 1.5;
+}
+
 .network-view .grid-frame {
     fill: #fff;
     stroke: var(--line);
